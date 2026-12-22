@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { 
-  Layout, Plus, Trash2, Dumbbell, Save, ChevronRight, X, Video, Search, Copy, AlertCircle, Eye 
+  Layout, Plus, Trash2, Dumbbell, Save, Check, X, Video, Search, Copy, AlertCircle, Eye 
 } from 'lucide-react';
 import { collection, onSnapshot, doc, setDoc, deleteDoc, addDoc, runTransaction } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -266,10 +266,10 @@ export default function RoutinesView({ exercisesLibrary }) {
           <AlertCircle size={18}/> {error}
         </p>
       )}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="rc-library">
         
         {/* COLUMNA IZQUIERDA: LISTA DE PLANTILLAS */}
-        <div className="lg:col-span-1 space-y-3">
+        <div className="rc-library-list space-y-3">
           <div className="relative">
             <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"/>
             <input type="search" aria-label="Buscar plantilla" placeholder="Buscar plantilla..."
@@ -277,46 +277,24 @@ export default function RoutinesView({ exercisesLibrary }) {
               className="w-full bg-zinc-900 border border-zinc-800 text-white text-sm rounded-xl py-3 pl-10 pr-3 outline-none focus:border-yellow-400"/>
           </div>
           <p className="text-xs text-zinc-500">{visibleRoutines.length} de {routines.length} plantillas</p>
-          {visibleRoutines.map(routine => (
-            <div 
-              key={routine.id} 
-              onClick={() => setSelectedRoutine(routine)}
-              onKeyDown={e=>{if(e.target===e.currentTarget && (e.key==='Enter'||e.key===' ')){e.preventDefault();setSelectedRoutine(routine);}}}
-              role="button" tabIndex={0}
-              aria-label={'Abrir plantilla '+routine.name}
-              className={`p-4 rounded-2xl border cursor-pointer transition-all flex justify-between items-center group ${selectedRoutine?.id === routine.id ? 'bg-zinc-800 border-yellow-400 shadow-lg' : 'bg-zinc-900 border-zinc-800 hover:border-zinc-600'}`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg transition-colors ${selectedRoutine?.id === routine.id ? 'bg-yellow-400/10 text-yellow-400' : 'bg-black text-zinc-500 group-hover:text-yellow-400'}`}>
-                  <Layout size={20}/>
-                </div>
-                <div>
-                  <h3 className={`font-bold uppercase text-sm transition-colors ${selectedRoutine?.id === routine.id ? 'text-yellow-400' : 'text-white'}`}>
-                    {routine.name}
-                  </h3>
-                  <p className="text-zinc-500 text-[10px] uppercase font-black tracking-widest">
-                    {routine.exercises?.length || 0} Ejercicios
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button type="button" disabled={isSaving}
-                  onClick={e=>{e.stopPropagation();handleDuplicateRoutine(routine);}}
-                  className="text-zinc-400 hover:text-yellow-400 p-2.5 transition-colors rounded-lg hover:bg-zinc-800 disabled:opacity-40"
-                  title="Duplicar plantilla sin modificar la original" aria-label={'Duplicar '+routine.name}>
-                  <Copy size={17}/>
+          {visibleRoutines.map(routine => {
+            const selected = selectedRoutine?.id === routine.id;
+            const name = routine.name?.trim() || 'Plantilla sin nombre';
+            const count = routine.exercises?.length || 0;
+            return (
+              <div className="rc-template" key={routine.id} data-selected={selected}>
+                <button type="button" className="rc-template-open" aria-pressed={selected}
+                  aria-label={'Abrir plantilla ' + name} onClick={() => setSelectedRoutine(routine)}>
+                  <span className="rc-template-icon">{selected ? <Check size={18}/> : <Layout size={18}/>}</span>
+                  <span><strong>{name}</strong><small>{count} {count === 1 ? 'ejercicio' : 'ejercicios'}</small></span>
                 </button>
-                <button type="button" disabled={isSaving}
-                  onClick={(e) => { e.stopPropagation(); handleDeleteRoutine(routine.id); }} 
-                  className="text-zinc-600 hover:text-red-500 p-2 transition-colors rounded-lg hover:bg-zinc-800"
-                  title="Eliminar Plantilla"
-                >
-                  <Trash2 size={16}/>
-                </button>
-                <ChevronRight size={18} className="text-zinc-600 group-hover:text-yellow-400 transition-colors"/>
+                <button type="button" disabled={isSaving} onClick={() => handleDuplicateRoutine(routine)}
+                  title="Duplicar plantilla" aria-label={'Duplicar ' + name}><Copy size={17}/></button>
+                <button type="button" disabled={isSaving} onClick={() => handleDeleteRoutine(routine.id)}
+                  title="Eliminar plantilla" aria-label={'Eliminar ' + name}><Trash2 size={17}/></button>
               </div>
-            </div>
-          ))}
+            );
+          })}
           {visibleRoutines.length === 0 && (
             <div className="text-center py-10 bg-zinc-900/50 rounded-2xl border border-dashed border-zinc-800">
               <p className="text-zinc-500 text-sm font-bold uppercase tracking-widest">{routines.length===0?'No hay plantillas creadas':'No se encontraron plantillas'}</p>
@@ -325,13 +303,13 @@ export default function RoutinesView({ exercisesLibrary }) {
         </div>
 
         {/* COLUMNA DERECHA: DETALLE DE PLANTILLA SELECCIONADA */}
-        <div className="lg:col-span-2">
+        <div className="rc-template-details">
           {selectedRoutine ? (
             <div className="bg-zinc-900 rounded-[2rem] border border-zinc-800 overflow-hidden shadow-xl flex flex-col min-h-[420px] lg:h-[70vh]">
               
-              <div className="p-6 border-b border-zinc-800 bg-zinc-950/50 flex justify-between items-center shrink-0">
+              <div className="p-4 sm:p-6 border-b border-zinc-800 bg-zinc-950/50 flex flex-wrap gap-3 justify-between items-center shrink-0">
                 <div>
-                  <h3 className="text-2xl font-black text-white uppercase italic tracking-tighter">{selectedRoutine.name}</h3>
+                  <h3 className="text-xl font-black text-white tracking-tight [overflow-wrap:anywhere]">{selectedRoutine.name?.trim() || 'Plantilla sin nombre'}</h3>
                   <p className="text-[10px] text-yellow-400 uppercase font-black tracking-widest mt-1">Configuración Global</p>
                 </div>
                 <button type="button" disabled={isSaving}
@@ -342,7 +320,7 @@ export default function RoutinesView({ exercisesLibrary }) {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-4 custom-scrollbar">
+              <div className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4 custom-scrollbar">
                 {selectedRoutine.exercises && selectedRoutine.exercises.length > 0 ? (
                   selectedRoutine.exercises.map((ex, idx) => (
                     <div key={idx} className="bg-black p-5 rounded-2xl border border-zinc-800 flex flex-col group transition-colors hover:border-zinc-700">

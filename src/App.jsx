@@ -1,8 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Menu, Dumbbell, Settings, BarChart3, Users, Calendar, KeyRound, Activity, 
-  X, LogOut, List, Layout, Bell, MessageSquare, CreditCard 
-} from 'lucide-react';
+import { Menu, Bell } from 'lucide-react';
 
 // --- Firebase ---
 import { 
@@ -65,6 +62,7 @@ export default function App() {
     const inviteParam = params.get('invite');
     if (inviteParam) setInviteId(inviteParam);
 
+    let fadeTimer, readyTimer;
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         await checkUserRole(currentUser.uid);
@@ -75,15 +73,16 @@ export default function App() {
         setStudentProfileId(null);
       }
       
-      setTimeout(() => {
-        setSplashFade(true);
-        setTimeout(() => {
-          setIsAppReady(true);
-        }, 700);
-      }, 1500); 
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      fadeTimer = setTimeout(() => setSplashFade(true), reduced ? 0 : 420);
+      readyTimer = setTimeout(() => setIsAppReady(true), reduced ? 0 : 840);
     });
-    
-    return () => unsubscribe();
+
+    return () => {
+      unsubscribe();
+      clearTimeout(fadeTimer);
+      clearTimeout(readyTimer);
+    };
   }, []);
 
   const checkUserRole = async (uid) => {
@@ -148,6 +147,7 @@ export default function App() {
 
   const handleLogout = async () => {
     try {
+      setIsMobileMenuOpen(false);
       await signOut(auth);
       window.history.pushState({}, document.title, window.location.pathname);
       setInviteId(null);
@@ -277,39 +277,9 @@ export default function App() {
     return (
       <div className="ragnar-coach-shell flex w-full max-w-full min-w-0 h-[100dvh] min-h-0 bg-black text-zinc-100 font-sans overflow-hidden">
         <ConnectionBanner/>
-        <div className="hidden md:block">
-          <Sidebar activeView={activeView} navigateTo={navigateTo} notificationCount={unreadCount} />
-        </div>
-        
-        {isMobileMenuOpen && (
-          <div className="fixed inset-0 z-50 bg-black/95 md:hidden flex flex-col min-h-0 overflow-hidden animate-in fade-in backdrop-blur-sm"
-            style={{paddingTop:'env(safe-area-inset-top)',paddingBottom:'env(safe-area-inset-bottom)'}}> 
-            <div className="p-4 flex justify-between items-center border-b border-zinc-800 shrink-0">
-              <h2 className="text-white font-bold text-xl uppercase tracking-tighter">Menú</h2>
-              <button onClick={() => setIsMobileMenuOpen(false)} className="text-zinc-400 p-2"><X size={24} /></button>
-            </div>
-            <div className="p-4 flex flex-col gap-1 overflow-y-auto flex-1 custom-scrollbar">
-              <button onClick={() => navigateTo('dashboard')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'dashboard' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><BarChart3 size={20}/> Panel Principal</button>
-              <button onClick={() => navigateTo('notifications')} className={`p-4 text-left rounded-xl flex justify-between items-center transition-colors ${activeView === 'notifications' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}>
-                 <span className="flex items-center gap-3"><Bell size={20}/> Notificaciones</span>
-                 {unreadCount > 0 && <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">{unreadCount}</span>}
-              </button>
-              <button onClick={() => navigateTo('clients')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'clients' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><Users size={20}/> Mis Atletas</button>
-              <button onClick={() => navigateTo('followup')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'followup' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><Activity size={20}/> Seguimiento</button>
-              <button onClick={() => navigateTo('access')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'access' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><KeyRound size={20}/> Accesos alumnos</button>
-              <button onClick={() => navigateTo('exercises')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'exercises' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><List size={20}/> Ejercicios</button>
-              <button onClick={() => navigateTo('routines')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'routines' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><Layout size={20}/> Rutinas</button>
-              <button onClick={() => navigateTo('calendar')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'calendar' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><Calendar size={20}/> Agenda</button>
-              <button onClick={() => navigateTo('community')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'community' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><MessageSquare size={20}/> Comunidad</button>
-              <button onClick={() => navigateTo('payments')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'payments' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><CreditCard size={20}/> Cobros</button>
-              <button onClick={() => navigateTo('settings')} className={`p-4 text-left rounded-xl flex items-center gap-3 transition-colors ${activeView === 'settings' ? 'bg-yellow-400 text-black font-black' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'}`}><Settings size={20}/> Configuración</button>
-              <div className="mt-auto pt-6 pb-4 shrink-0">
-                <div className="h-px bg-zinc-800 mb-4"></div>
-                <button onClick={handleLogout} className="w-full p-4 text-left text-red-500 hover:bg-red-500/10 rounded-xl font-bold flex items-center gap-3 transition-colors"><LogOut size={20} /> Cerrar Sesión</button>
-              </div>
-            </div>
-          </div>
-        )}
+        <Sidebar activeView={activeView === 'client-detail' ? detailReturnView : activeView}
+          navigateTo={navigateTo} notificationCount={unreadCount} onLogout={handleLogout}
+          mobileOpen={isMobileMenuOpen} onClose={() => setIsMobileMenuOpen(false)} />
 
         <main className="min-w-0 min-h-0 flex-1 flex flex-col h-full overflow-hidden relative bg-black">
           <header className="md:hidden shrink-0 min-w-0 flex items-center justify-between gap-2 px-3 py-3 bg-zinc-950 border-b border-zinc-800 shadow-xl"
@@ -318,12 +288,12 @@ export default function App() {
                <span className="font-black italic text-base sm:text-lg tracking-tighter truncate"><span className="text-yellow-400">RAGNAR</span><span className="text-white hidden min-[375px]:inline">-TRAINING</span></span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
-               <button onClick={() => navigateTo('notifications')} className="relative p-2 text-zinc-400"><Bell size={24}/>{unreadCount > 0 && <span className="absolute top-1 right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-black"></span>}</button>
-               <button onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-400"><Menu size={24} /></button>
+               <button aria-label="Notificaciones" onClick={() => navigateTo('notifications')} className="relative p-2 text-zinc-400"><Bell size={24}/>{unreadCount > 0 && <span className="absolute top-1 right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-black"></span>}</button>
+               <button aria-label="Abrir menú" aria-controls="coach-menu" aria-expanded={isMobileMenuOpen} onClick={() => setIsMobileMenuOpen(true)} className="p-2 text-zinc-400"><Menu size={24} /></button>
             </div>
           </header>
 
-          <div className="ragnar-coach-content flex-1 min-h-0 min-w-0 max-w-full overflow-y-auto overflow-x-hidden overscroll-contain p-3 sm:p-4 md:p-8 no-scrollbar"
+          <div className="ragnar-coach-content flex-1 min-h-0 min-w-0 max-w-full overflow-y-auto overflow-x-hidden overscroll-contain p-3 sm:p-4 lg:p-7"
             style={{WebkitOverflowScrolling:'touch',paddingBottom:'max(20px, env(safe-area-inset-bottom))'}}> 
             {activeView === 'dashboard' && <DashboardView clients={clients} settings={settings} navigateTo={navigateTo} onAddClient={handleAddClient} />}
             {activeView === 'notifications' && <NotificationsView navigateTo={navigateTo} clients={clients} />}
@@ -352,18 +322,8 @@ export default function App() {
   return (
     <>
       {!isAppReady && (
-        <div className={`fixed inset-0 z-[9999] bg-black flex flex-col items-center justify-center transition-opacity duration-700 ease-in-out ${splashFade ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}>
-          <div className="relative flex flex-col items-center">
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 md:w-64 md:h-64 bg-yellow-400/20 blur-[80px] rounded-full pointer-events-none"></div>
-            <img src="/logo.png" alt="Logo" className="w-24 h-24 md:w-32 md:h-32 object-contain animate-pulse relative z-10 drop-shadow-[0_0_20px_rgba(250,204,21,0.4)]" onError={(e) => e.target.style.display = 'none'}/>
-            <h1 className="text-3xl md:text-4xl font-black uppercase italic tracking-tighter text-white mt-6 relative z-10"><span className="text-yellow-400">RAGNAR</span> TRAINING</h1>
-            <p className="text-zinc-500 font-black text-[10px] md:text-xs tracking-[0.4em] uppercase mt-2 mb-8 relative z-10">Elite Coaching</p>
-            <div className="flex gap-2 relative z-10">
-              <div className="w-2 h-2 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-              <div className="w-2 h-2 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-              <div className="w-2 h-2 bg-yellow-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-            </div>
-          </div>
+        <div className={'ragnar-splash' + (splashFade ? ' is-leaving' : '')} role="status" aria-label="Cargando RAGNAR">
+          <span>RAGNAR<i>.</i></span>
         </div>
       )}
       {renderMainContent()}

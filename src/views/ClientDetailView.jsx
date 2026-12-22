@@ -115,6 +115,7 @@ export default function ClientDetailView({ client, goBack, exercisesLibrary = []
   const [planningCalendarOpen, setPlanningCalendarOpen] = useState(false);
   const [planningBlocksOpen, setPlanningBlocksOpen] = useState(false);
   const [planningTemplateId, setPlanningTemplateId] = useState('');
+  const chosenTemplate = routines?.find(routine => routine.id === planningTemplateId);
   const [coachRecorderOpen, setCoachRecorderOpen] = useState(false);
   const [expandedPlanningExercises, setExpandedPlanningExercises] = useState({});
   
@@ -636,7 +637,7 @@ export default function ClientDetailView({ client, goBack, exercisesLibrary = []
       
       {/* HEADER PRINCIPAL */}
       <div className={(activeTab === 'planificacion' ? 'mb-4' : 'mb-6') + ' flex flex-col md:flex-row md:items-center justify-between gap-4'}>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 min-w-0 [overflow-wrap:anywhere]">
           <button 
             onClick={goBack} 
             className="w-12 h-12 bg-zinc-900 border border-zinc-800 rounded-full flex items-center justify-center text-white hover:text-yellow-400 hover:border-yellow-400 transition-colors shadow-lg shrink-0" aria-label="Volver a la lista de alumnos"
@@ -668,29 +669,18 @@ export default function ClientDetailView({ client, goBack, exercisesLibrary = []
           setActiveTab(order[next]);
           event.currentTarget.querySelectorAll('[role="tab"]')[next]?.focus();
         }}
-        className={(activeTab === 'planificacion' ? 'mb-4' : 'mb-6') + ' ragnar-coach-detail-tabs flex gap-2 border-b border-zinc-800/80 overflow-x-auto no-scrollbar'}>
-        <button role="tab" aria-selected={activeTab==='resumen'} tabIndex={activeTab==='resumen'?0:-1} type="button" onClick={()=>setActiveTab('resumen')}
-          className={`pb-3 uppercase font-black text-xs tracking-widest transition-colors whitespace-nowrap ${activeTab==='resumen'?'text-yellow-400 border-b-2 border-yellow-400':'text-zinc-500 hover:text-zinc-300'}`}>
-          Resumen 360°
-        </button>
-        <button role="tab" aria-selected={activeTab==='planificacion'} tabIndex={activeTab==='planificacion'?0:-1}
-          onClick={() => setActiveTab('planificacion')} 
-          className={`pb-3 uppercase font-black text-xs tracking-widest transition-colors whitespace-nowrap ${activeTab === 'planificacion' ? 'text-yellow-400 border-b-2 border-yellow-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          Planificación
-        </button>
-        <button role="tab" aria-selected={activeTab==='progreso'} tabIndex={activeTab==='progreso'?0:-1} 
-          onClick={() => setActiveTab('progreso')} 
-          className={`pb-3 uppercase font-black text-xs tracking-widest transition-colors whitespace-nowrap ${activeTab === 'progreso' ? 'text-yellow-400 border-b-2 border-yellow-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          Progreso
-        </button>
-        <button role="tab" aria-selected={activeTab==='mensajes'} tabIndex={activeTab==='mensajes'?0:-1} 
-          onClick={() => setActiveTab('mensajes')} 
-          className={`pb-3 uppercase font-black text-xs tracking-widest transition-colors whitespace-nowrap ${activeTab === 'mensajes' ? 'text-yellow-400 border-b-2 border-yellow-400' : 'text-zinc-500 hover:text-zinc-300'}`}
-        >
-          Mensajes
-        </button>
+        className={(activeTab === 'planificacion' ? 'mb-4' : 'mb-6') + ' ragnar-coach-detail-tabs'}>
+        {[
+          ['resumen', 'Resumen 360°', Eye],
+          ['planificacion', 'Planificación', CalendarDays],
+          ['progreso', 'Progreso', TrendingUp],
+          ['mensajes', 'Mensajes', MessageSquare]
+        ].map(([id, label, Icon]) => (
+          <button key={id} role="tab" type="button" aria-selected={activeTab === id}
+            tabIndex={activeTab === id ? 0 : -1} onClick={() => setActiveTab(id)}>
+            <Icon size={16} aria-hidden="true"/>{label}
+          </button>
+        ))}
       </div>
 
       {activeTab==='resumen' && <CoachClientOverview client={client} onOpenTab={setActiveTab}/>}
@@ -750,11 +740,11 @@ export default function ClientDetailView({ client, goBack, exercisesLibrary = []
                   <option key={routine.id} value={routine.id}>{routine.name} ({(routine.exercises||[]).length} ejercicios)</option>
                 ))}
               </select>
-              <button type="button" disabled={!planningTemplateId || isSessionFinalized || loading}
-                onClick={() => {
-                  const chosen = (routines||[]).find(routine => routine.id === planningTemplateId);
-                  if (chosen) handleAssignRoutine(chosen);
-                }}
+              {chosenTemplate && <p className="rc-template-choice" aria-live="polite">
+                <strong>{chosenTemplate.name}</strong><span>Para {client.name}</span>
+              </p>}
+              <button type="button" disabled={!chosenTemplate || isSessionFinalized || loading}
+                onClick={() => handleAssignRoutine(chosenTemplate)}
                 className="w-full min-h-10 rounded-xl bg-yellow-400 text-black text-xs font-black flex items-center justify-center gap-1.5 hover:bg-yellow-300 disabled:opacity-40">
                 <Plus size={16}/> Aplicar al día
               </button>
