@@ -14,7 +14,8 @@ import {
   Trophy, 
   CreditCard, 
   ExternalLink, 
-  ChevronRight, 
+  ChevronRight,
+  ArrowRight,
   Video, 
   Bell, 
   Users, 
@@ -52,10 +53,15 @@ import ProgressChart from '../components/ProgressChart';
 import WeeklyRecap from '../components/WeeklyRecap';
 import WorkoutShareCard from '../components/WorkoutShareCard';
 import {weeklyInsights,isFridayFinalSession} from '../utils/trainingInsights';
+import { sessionCompletionFeedback } from '../utils/sessionCompletionFeedback';
+import SessionCompletionCard from '../components/SessionCompletionCard';
+import { nextPlannedWorkout } from '../utils/studentHome';
 import StudentChangePassword from '../components/StudentChangePassword';
 import StudentFirstAccessModal from '../components/StudentFirstAccessModal';
 import StudentWorkoutNote from '../components/StudentWorkoutNote';
 import StudentSetInput from '../components/StudentSetInput';
+import StudentCheckIn from '../components/StudentCheckIn';
+import AppearanceSelector from '../components/AppearanceSelector';
 import ConnectionBanner from '../components/ConnectionBanner';
 import StudentAlertsPanel from '../components/StudentAlertsPanel';
 import { studentAlertRequest, studentForegroundListener } from '../utils/studentPush';
@@ -112,6 +118,10 @@ export default function StudentView({ clientId }) {
   const [trainerSettings, setTrainerSettings] = useState({ alias: '', plans: [] });
   const [date, setDate] = useState(new Date());
   const [dailySession, setDailySession] = useState([]);
+  const [dailyCheckIn, setDailyCheckIn] = useState(null);
+  const [focusedExerciseIndex, setFocusedExerciseIndex] = useState(0);
+  const [showAllWorkoutExercises, setShowAllWorkoutExercises] = useState(true);
+  const [showFinishedWorkoutDetails, setShowFinishedWorkoutDetails] = useState(false);
   const [isSessionFinalized, setIsSessionFinalized] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [perceivedEffort, setPerceivedEffort] = useState('6');
@@ -125,6 +135,9 @@ export default function StudentView({ clientId }) {
   const [sharingBusy,setSharingBusy] = useState(false);
   const [sharingError,setSharingError] = useState('');
   const [showWeeklySummary,setShowWeeklySummary] = useState(false);
+  const [sessionFeedback,setSessionFeedback] = useState(null);
+  const [sessionFeedbackLoading,setSessionFeedbackLoading] = useState(false);
+  const [sessionFeedbackError,setSessionFeedbackError] = useState('');
   const finalizingRef = useRef(false);
   const setWriteQueueRef = useRef(Promise.resolve());
   const failedSetWritesRef = useRef(new Set());
@@ -152,6 +165,7 @@ export default function StudentView({ clientId }) {
   const currentViewRef=useRef(currentView);
   useEffect(()=>{currentViewRef.current=currentView;},[currentView]);
   const [todayWorkout, setTodayWorkout] = useState(null);
+  const [nextWorkout, setNextWorkout] = useState(null);
   const [studentUnreadCount, setStudentUnreadCount] = useState(0);
   const [studentAlertsRevision,setStudentAlertsRevision] = useState(0);
   const [studentToast, setStudentToast] = useState(null);
@@ -194,6 +208,44 @@ export default function StudentView({ clientId }) {
        (client.accountActivatedAt || client.authPasswordResetAt) &&
        !client.passwordChangedAt)));
   const currentDateId = formatDateId(date);
+  const effectiveFocusedExercise = Math.min(focusedExerciseIndex, Math.max(0, dailySession.length - 1));
+  const workoutPlannedSets = dailySession.reduce((sum, exercise) => sum + (
+    Array.isArray(exercise.plannedSets) && exercise.plannedSets.length
+      ? exercise.plannedSets.length : Math.max(1, Number.parseInt(exercise.sets, 10) || 1)
+  ), 0);
+  const workoutCompletedSets = dailySession.reduce((sum, exercise) =>
+    sum + (Array.isArray(exercise.actualSets)
+      ? exercise.actualSets.filter(set => set?.completed === true).length : 0), 0);
+  const workoutProgress = workoutPlannedSets > 0
+    ? Math.min(100, Math.round((workoutCompletedSets / workoutPlannedSets) * 100)) : 0;
+
+  // Progreso y feedback leen el mismo origen: sesiones finalizadas en Firestore.
+  // No creamos otra estadística persistida ni alteramos las rutinas históricas.
+  useEffect(() => {
+    if (!clientId || !isSessionFinalized || currentView !== 'workout') {
+      setSessionFeedback(null);
+      setSessionFeedbackLoading(false);
+      setSessionFeedbackError('');
+      return;
+    }
+    let cancelled = false;
+    setSessionFeedbackLoading(true);
+    setSessionFeedbackError('');
+    setSessionFeedback(null);
+    getDocs(collection(db, 'clients', clientId, 'sessions')).then(snapshot => {
+      if (cancelled) return;
+      const data = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+      setSessionFeedback(sessionCompletionFeedback(data, currentDateId));
+      setSessionFeedbackLoading(false);
+    }).catch(error => {
+      if (cancelled) return;
+      console.warn('La sesión está guardada pero no se pudo cargar su comparación:', error?.message || error);
+      setSessionFeedbackError(error?.code || 'unavailable');
+      setSessionFeedbackLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [clientId, currentDateId, isSessionFinalized, currentView]);
+
   const todayYmd=ymdInArgentina();
   const upcomingRenewal=getUpcomingRenewal(client?.startDate,todayYmd);
 
@@ -426,14 +478,25 @@ export default function StudentView({ clientId }) {
   // La lista de días se escucha UNA sola vez por alumno. Cambiar de fecha no
   // vuelve a descargar todo el calendario, solo la sesión seleccionada.
   useEffect(()=>{
-    if(!client?.id||!hasPaidMonth)return;
+    if(!client?.id||!hasPaidMonth){
+      setNextWorkout(null);
+      return;
+    }
     const ref=collection(db,'clients',client.id,'sessions');
     return onSnapshot(ref,snapshot=>{
-      setAllSessionsIds(snapshot.docs
-        .filter(d=>Array.isArray(d.data().exercises)&&d.data().exercises.length>0)
-        .map(d=>d.id));
-    },error=>console.warn('Calendario de alumno:',error?.code||error));
-  },[client?.id,hasPaidMonth]);
+      // Aprovechamos el listener del calendario: no es necesaria una segunda
+      // lectura de Firebase para descubrir la próxima rutina programada.
+      const planned=snapshot.docs.filter(d=>
+        Array.isArray(d.data().exercises)&&d.data().exercises.length>0);
+      setAllSessionsIds(planned.map(d=>d.id));
+      setNextWorkout(nextPlannedWorkout(
+        planned.map(d=>({...d.data(),id:d.id})),todayYmd
+      ));
+    },error=>{
+      console.warn('Calendario de alumno:',error?.code||error);
+      setNextWorkout(null);
+    });
+  },[client?.id,hasPaidMonth,todayYmd]);
 
   useEffect(()=>{
     if(!client?.id||!hasPaidMonth)return;
@@ -442,6 +505,7 @@ export default function StudentView({ clientId }) {
       if(snapshot.exists()){
         const data=snapshot.data();
         setDailySession(Array.isArray(data.exercises)?data.exercises:[]);
+        setDailyCheckIn(data.checkIn ?? null);
         setIsSessionFinalized(data.isFinalized===true);
         setRecordedEffort(data.perceivedEffort??null);
         setPerceivedEffort(String(data.perceivedEffort??'6'));
@@ -452,6 +516,7 @@ export default function StudentView({ clientId }) {
         setCardioIntensity(data.cardioIntensity||'Baja');
       }else{
         setDailySession([]);
+        setDailyCheckIn(null);
         setIsSessionFinalized(false);
         setRecordedEffort(null);
         setPerceivedEffort('6');
@@ -613,8 +678,30 @@ export default function StudentView({ clientId }) {
     if (!hasPaidMonth) {
       setShowPaymentModal(true);
     } else {
+      if (formatDateId(newDate) !== currentDateId) {
+        // Evitar que por un instante se muestre la sesión del día anterior.
+        setDailySession([]);
+        setIsSessionFinalized(false);
+      }
       setDate(newDate);
-      setCurrentView('workout'); 
+      setFocusedExerciseIndex(0);
+      setShowAllWorkoutExercises(true);
+      setShowFinishedWorkoutDetails(false);
+      setCurrentView('workout');
+    }
+  };
+
+  const openWorkoutFromHome = (dayYmd, startClock = false) => {
+    if (!hasPaidMonth) {
+      setShowPaymentModal(true);
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dayYmd || ''))) return;
+    const selectedDate = new Date(dayYmd + 'T12:00:00');
+    if (Number.isNaN(selectedDate.getTime())) return;
+    handleDateChange(selectedDate);
+    if (startClock && dayYmd === todayYmd) {
+      void startWorkoutClock(dayYmd);
     }
   };
 
@@ -920,7 +1007,9 @@ export default function StudentView({ clientId }) {
       }else if(recap){
         setShowWeeklySummary(true);
       }else{
-        setShowShareModal(true);
+        // La comparación queda integrada en la sesión terminada.
+        // Compartir pasa a ser una acción opcional, no un modal automático.
+        setShowShareModal(false);
       }
 
     } catch (error) {
@@ -974,7 +1063,7 @@ export default function StudentView({ clientId }) {
   }
 
   return (
-    <div className="ragnar-student-shell min-h-[100dvh] w-full max-w-full min-w-0 bg-zinc-950 text-white font-sans flex flex-col relative overflow-x-hidden">
+    <div className="ragnar-student-shell ragnar-performance min-h-[100dvh] w-full max-w-full min-w-0 bg-zinc-950 text-white font-sans flex flex-col relative overflow-x-hidden">
         <ConnectionBanner/>
         {temporaryPasswordRequired && (
           <StudentFirstAccessModal clientId={clientId}
@@ -1020,7 +1109,7 @@ export default function StudentView({ clientId }) {
             onClick={() => { 
               setNewMedalAlert(null);
               if(weeklySummary)setShowWeeklySummary(true);
-              else setShowShareModal(true); 
+              // Sin resumen semanal, la devolución compacta queda en la pantalla. 
             }}
             className="bg-yellow-400 text-black font-black px-8 py-4 rounded-2xl uppercase tracking-widest active:scale-95 transition-transform"
           >
@@ -1035,7 +1124,7 @@ export default function StudentView({ clientId }) {
           style={{paddingTop:'max(12px,env(safe-area-inset-top))',paddingBottom:'max(12px,env(safe-area-inset-bottom))'}}>
           <div className="max-w-xl mx-auto my-2 sm:my-8">
             <WeeklyRecap summary={weeklySummary}
-              onClose={()=>{setShowWeeklySummary(false);setShowShareModal(true);}}
+              onClose={()=>setShowWeeklySummary(false)}
               onViewProgress={()=>{setShowWeeklySummary(false);setCurrentView('stats');}}
               onShare={()=>{setShowWeeklySummary(false);setShowShareModal(true);}}/>
           </div>
@@ -1204,82 +1293,137 @@ export default function StudentView({ clientId }) {
         </div>
       )}
 
-      {/* HEADER DE BIENVENIDA CON RACHA */}
-      <div className="bg-yellow-400 text-black px-3 sm:px-4 pt-4 pb-10 rounded-b-[2rem] sm:rounded-b-[3rem] shadow-xl relative z-10 shrink-0 w-full min-w-0"
-        style={{paddingTop:'max(16px, env(safe-area-inset-top))'}}>
-          <div className="flex justify-between items-center gap-2 min-w-0 w-full max-w-2xl mx-auto">
-            
-            <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1">
-               <div className="w-10 h-10 sm:w-12 sm:h-12 shrink-0 bg-black rounded-2xl flex items-center justify-center text-yellow-400 shadow-lg">
-                 <User size={24}/>
-               </div>
-               <div className="min-w-0 flex-1">
-                 <h1 className="text-base sm:text-xl font-black uppercase leading-tight tracking-tighter break-words">
-                   {client?.name || 'Atleta'}
-                 </h1>
-                 <div className="flex items-center gap-1.5 mt-1">
-                   <Flame size={12} className={client?.currentStreak > 0 ? "text-orange-500" : "text-black/40"}/>
-                   <p className="text-[10px] font-black opacity-80 uppercase tracking-widest">
-                     Racha: {client?.currentStreak || 0} Días
-                   </p>
-                 </div>
-               </div>
+      {/* RAGNAR PERFORMANCE · HEADER DE ATLETA */}
+      <header className="ragnar-performance-header relative z-10 shrink-0 w-full">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3"
+          style={{paddingTop:'max(12px, env(safe-area-inset-top))'}}>
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <img src="/logo.png" alt="Ragnar" className="w-10 h-10 object-contain shrink-0"
+              onError={event => { event.currentTarget.style.display = 'none'; }}/>
+            <div className="min-w-0">
+              <p className="ragnar-performance-wordmark">RAGNAR<span className="text-yellow-400">.</span></p>
+              <p className="text-[10px] text-zinc-400 truncate">
+                {client?.name || 'Atleta'} · {client?.currentStreak || 0} días de racha
+              </p>
             </div>
-            
-            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-               <button onClick={() => setCurrentView('alerts')} aria-label="Mis notificaciones"
-                 className="relative p-2 bg-black/5 rounded-lg">
-                 <Bell size={24}/>
-                 {(studentUnreadCount>0||unreadCount>0) && <span className="absolute top-0 right-0 min-w-4 h-4 px-1 bg-red-600 text-white font-black rounded-full text-[10px] border border-black flex items-center justify-center">{studentUnreadCount||unreadCount}</span>}
-               </button>
-               <button onClick={() => setIsMenuOpen(true)} className="p-2 bg-black/5 rounded-lg">
-                 <Menu size={28}/>
-               </button>
-            </div>
-            
           </div>
-      </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button type="button" onClick={() => setCurrentView('alerts')} aria-label="Mis notificaciones"
+              className="relative p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 hover:border-yellow-400/50">
+              <Bell size={20}/>
+              {(studentUnreadCount>0||unreadCount>0) && <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 bg-red-600 text-white font-black rounded-full text-[10px] flex items-center justify-center">{studentUnreadCount||unreadCount}</span>}
+            </button>
+            <button type="button" onClick={() => setIsMenuOpen(true)} aria-label="Abrir menú"
+              className="p-2.5 rounded-xl border border-zinc-800 bg-zinc-900 hover:border-yellow-400/50">
+              <Menu size={20}/>
+            </button>
+          </div>
+        </div>
+      </header>
 
       {/* CONTENIDO PRINCIPAL DINÁMICO */}
-      <main className="ragnar-student-content flex-1 min-w-0 max-w-2xl mx-auto w-full px-3 sm:px-4 -mt-6 pb-32 relative z-20 flex flex-col">
+      <main className="ragnar-student-content flex-1 min-w-0 max-w-3xl mx-auto w-full px-3 sm:px-5 pt-5 pb-32 relative z-20 flex flex-col">
 
         {currentView==='home' && (
-          <section className="space-y-4 animate-in fade-in">
-            <div className="rounded-[2rem] border border-yellow-400/30 bg-zinc-900 p-6 shadow-xl">
-              <div className="flex items-center gap-2 text-yellow-400 mb-3">
-                <Dumbbell size={22}/>
-                <span className="font-black uppercase tracking-wider text-xs">Mi entrenamiento de hoy</span>
-              </div>
-              <h2 className="text-white text-2xl font-black uppercase tracking-tight">
-                {todayWorkout ? todayWorkout.finalized?'¡Entrenamiento completado!':'Listo para entrenar' : 'Tu próxima sesión'}
-              </h2>
-              <p className="text-zinc-400 text-sm mt-2">
-                {todayWorkout
-                  ? todayWorkout.count+' ejercicios · '+todayWorkout.sets+' series planificadas'
-                  : allSessionsIds.some(id=>id>todayYmd)
-                    ? 'Próxima rutina programada: '+allSessionsIds.filter(id=>id>todayYmd).sort()[0].split('-').reverse().join('/')
-                    : 'Todavía no tenés una rutina asignada para hoy. Consultá el calendario o escribile a tu entrenador.'}
-              </p>
-              {hasPaidMonth ? (
-                <button type="button" onClick={()=>{
-                  if(todayWorkout){
-                    setDate(new Date());
-                    setCurrentView('workout');
-                    // Al elegir Comenzar desde Inicio, se registra el inicio real.
-                    // Si ya estaba corriendo, la transacción conserva el primero.
-                    if(!todayWorkout.finalized)void startWorkoutClock(todayYmd);
-                  }else {setCurrentView('calendar');}
-                }} className="mt-5 w-full py-4 bg-yellow-400 text-black font-black uppercase text-xs rounded-xl flex items-center justify-center gap-2">
-                  <Dumbbell size={18}/>
-                  {todayWorkout ? todayWorkout.finalized?'Ver mi entrenamiento':'Comenzar / continuar entrenamiento':'Ver mi agenda'}
-                </button>
-              ) : (
-                <button type="button" onClick={()=>setCurrentView('profile')}
-                  className="mt-4 w-full py-3 bg-amber-500/10 border border-amber-400/30 text-amber-200 rounded-xl font-bold text-sm">
-                  Revisar mi suscripción
-                </button>
-              )}
+          <section className="ragnar-performance-home space-y-5 animate-in fade-in">
+            <div className="ragnar-performance-kicker flex items-center gap-2">
+              <span className="w-5 h-[2px] bg-yellow-400"/>
+              RAGNAR PERFORMANCE · {new Date(todayYmd + 'T12:00:00').toLocaleDateString('es-AR', { weekday:'long', day:'numeric', month:'short' })}
             </div>
+            <h1 className={'ragnar-performance-headline ' +
+              (todayWorkout?.finalized ? 'ragnar-performance-headline-finished' : '')}>
+              {todayWorkout
+                ? todayWorkout.finalized
+                  ? <>SESIÓN<br/><span>FINALIZADA.</span></>
+                  : <>HOY SE<br/><span>ENTRENA.</span></>
+                : nextWorkout
+                  ? <>TU PRÓXIMO<br/><span>DESAFÍO.</span></>
+                  : <>VAMOS POR<br/><span>MÁS.</span></>}
+            </h1>
+            <p className="text-zinc-400 text-sm sm:text-base max-w-md -mt-2">
+              {todayWorkout?.finalized
+                ? 'Tu entrenamiento de hoy ya está guardado. Conocé tus resultados o mirá lo que viene.'
+                : todayWorkout
+                  ? 'Tu planificación está lista. Elegí si querés verla completa o ejercicio por ejercicio.'
+                  : nextWorkout
+                    ? 'Hoy no tenés una sesión pendiente. Ya podés consultar la próxima rutina.'
+                    : 'Tu calendario reúne cada entrenamiento programado.'}
+            </p>
+            <div className="ragnar-performance-hero">
+              <div className="relative z-10">
+                <div className="flex justify-between items-center gap-2">
+                  <p className="ragnar-performance-eyebrow">
+                    {todayWorkout ? 'ENTRENAMIENTO DE HOY' : nextWorkout ? 'PRÓXIMA SESIÓN' : 'TU PLANIFICACIÓN'}
+                  </p>
+                  <Dumbbell className="text-yellow-400 shrink-0" size={24}/>
+                </div>
+                {todayWorkout?.finalized && (
+                  <div className="ragnar-performance-home-done" role="status">
+                    <CheckCircle size={17}/> FINALIZADA · GUARDADA
+                  </div>
+                )}
+                <h2 className="ragnar-performance-hero-title">
+                  {todayWorkout
+                    ? todayWorkout.finalized ? 'ENTRENAMIENTO FINALIZADO' : 'TU RUTINA ESTÁ LISTA'
+                    : nextWorkout ? 'PRÓXIMA RUTINA PROGRAMADA' : 'SIN RUTINA PARA HOY'}
+                </h2>
+                <p className="text-zinc-300 text-sm mt-2 max-w-sm">
+                  {todayWorkout
+                    ? todayWorkout.count + ' ejercicios · ' +
+                      (todayWorkout.finalized ? 'Podés revisar tus detalles cuando quieras.'
+                        : todayWorkout.sets + ' series programadas')
+                    : nextWorkout
+                      ? new Date(nextWorkout.date + 'T12:00:00').toLocaleDateString('es-AR',
+                          {weekday:'long',day:'numeric',month:'long'}) +
+                        ' · ' + nextWorkout.exerciseCount + ' ejercicios programados'
+                      : 'Todavía no hay ejercicios asignados para hoy. Consultá el calendario o hablá con tu entrenador.'}
+                </p>
+                {hasPaidMonth ? (
+                  <div className="ragnar-performance-home-actions">
+                    <button type="button" onClick={() => {
+                      if (todayWorkout) openWorkoutFromHome(todayYmd, !todayWorkout.finalized);
+                      else if (nextWorkout) openWorkoutFromHome(nextWorkout.date);
+                      else setCurrentView('calendar');
+                    }} className="ragnar-performance-primary" >
+                      <span>{todayWorkout
+                        ? todayWorkout.finalized ? 'VER DETALLES' : 'COMENZAR ENTRENAMIENTO'
+                        : nextWorkout ? 'VER PRÓXIMA RUTINA' : 'VER MI CALENDARIO'}</span>
+                      <ArrowRight size={21}/>
+                    </button>
+                    {todayWorkout && (
+                      <button type="button" onClick={() => setCurrentView('calendar')}
+                        className="ragnar-performance-home-calendar">
+                        <CalendarIcon size={16}/> CALENDARIO
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <button type="button" onClick={()=>setCurrentView('profile')}
+                    className="mt-6 w-full sm:w-auto px-5 py-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-200 font-bold text-sm">
+                    Revisar mi suscripción
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {nextWorkout && todayWorkout && hasPaidMonth && (
+              <div className="ragnar-performance-next-preview">
+                <div className="flex-1 min-w-0">
+                  <p className="ragnar-performance-next-label">A CONTINUACIÓN · PRÓXIMA RUTINA</p>
+                  <h3>{new Date(nextWorkout.date + 'T12:00:00').toLocaleDateString(
+                    'es-AR', {weekday:'long',day:'numeric',month:'long'})}</h3>
+                  <p>{nextWorkout.exerciseCount} ejercicios
+                    {nextWorkout.exerciseNames.length > 0
+                      ? ' · ' + nextWorkout.exerciseNames.join(' · ')
+                      : ''}
+                  </p>
+                </div>
+                <button type="button" onClick={() => openWorkoutFromHome(nextWorkout.date)}
+                  className="ragnar-performance-next-action" aria-label="Ver próxima rutina">
+                  <span>VER RUTINA</span><ArrowRight size={20}/>
+                </button>
+              </div>
+            )}
             {upcomingRenewal && upcomingRenewal.daysUntil>=0 &&
               upcomingRenewal.daysUntil<=3 && renewalPaid===false && (
               <div className="border border-amber-400/30 bg-amber-500/10 rounded-2xl p-4 flex items-start gap-3">
@@ -1295,30 +1439,35 @@ export default function StudentView({ clientId }) {
                 </div>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
-              <button onClick={()=>setCurrentView('stats')} disabled={!hasPaidMonth}
-                className="bg-zinc-900 border border-zinc-800 text-left rounded-2xl p-4 disabled:opacity-40">
-                <TrendingUp className="text-yellow-400" size={24}/>
-                <p className="text-white font-black text-sm mt-3">Mi evolución</p>
-                <p className="text-xs text-zinc-400 mt-1">Series, cargas y progreso</p>
+            <div className="ragnar-performance-metrics">
+              <button type="button" onClick={()=>setCurrentView('stats')} disabled={!hasPaidMonth}
+                className="ragnar-performance-metric disabled:opacity-40" aria-label="Ver mi evolución">
+                <TrendingUp size={20} className="text-yellow-400"/>
+                <strong>{client?.currentStreak || 0}<small> DÍAS</small></strong>
+                <span>RACHA ACTUAL</span>
               </button>
-              <button onClick={()=>setCurrentView('alerts')}
-                className="bg-zinc-900 border border-zinc-800 text-left rounded-2xl p-4">
-                <Bell className="text-yellow-400" size={24}/>
-                <p className="text-white font-black text-sm mt-3">Mis avisos</p>
-                <p className="text-xs text-zinc-400 mt-1">{studentUnreadCount} avisos pendientes</p>
+              <button type="button" onClick={()=>setCurrentView('calendar')} disabled={!hasPaidMonth}
+                className="ragnar-performance-metric disabled:opacity-40" aria-label="Ver agenda">
+                <CalendarIcon size={20} className="text-yellow-400"/>
+                <strong>{todayWorkout?.count ?? '—'}</strong>
+                <span>EJERCICIOS HOY</span>
               </button>
-              <button onClick={()=>setCurrentView('chat')}
-                className="bg-zinc-900 border border-zinc-800 text-left rounded-2xl p-4">
-                <MessageSquare className="text-yellow-400" size={24}/>
-                <p className="text-white font-black text-sm mt-3">Mi entrenador</p>
-                <p className="text-xs text-zinc-400 mt-1">{unreadCount} mensajes sin leer</p>
+              <button type="button" onClick={()=>setCurrentView('alerts')}
+                className="ragnar-performance-metric" aria-label="Ver avisos">
+                <Bell size={20} className="text-yellow-400"/>
+                <strong>{studentUnreadCount}</strong>
+                <span>AVISOS SIN LEER</span>
               </button>
-              <button onClick={()=>setCurrentView('calendar')} disabled={!hasPaidMonth}
-                className="bg-zinc-900 border border-zinc-800 text-left rounded-2xl p-4 disabled:opacity-40">
-                <CalendarIcon className="text-yellow-400" size={24}/>
-                <p className="text-white font-black text-sm mt-3">Calendario</p>
-                <p className="text-xs text-zinc-400 mt-1">Planificación de mis días</p>
+            </div>
+            <div className="ragnar-performance-shortcuts">
+              <button onClick={()=>setCurrentView('stats')} disabled={!hasPaidMonth} className="ragnar-performance-shortcut disabled:opacity-40">
+                <span><TrendingUp size={20}/> MI PROGRESO</span><ArrowRight size={18}/>
+              </button>
+              <button onClick={()=>setCurrentView('chat')} className="ragnar-performance-shortcut">
+                <span><MessageSquare size={20}/> MI ENTRENADOR {unreadCount > 0 ? '('+unreadCount+')' : ''}</span><ArrowRight size={18}/>
+              </button>
+              <button onClick={()=>setCurrentView('community')} disabled={!hasPaidMonth} className="ragnar-performance-shortcut disabled:opacity-40">
+                <span><Users size={20}/> SALÓN RAGNAR</span><ArrowRight size={18}/>
               </button>
             </div>
           </section>
@@ -1358,7 +1507,7 @@ export default function StudentView({ clientId }) {
 
         {/* --- VISTA: ENTRENAMIENTO --- */}
         {currentView === 'workout' && hasPaidMonth && (
-          <div className="space-y-6 animate-in slide-in-from-right-4 duration-300 pb-10">
+          <div className="ragnar-performance-workout space-y-4 animate-in slide-in-from-right-4 duration-300 pb-10">
             
             <div className="flex items-center gap-4 px-2 mb-2">
                 <button 
@@ -1369,52 +1518,70 @@ export default function StudentView({ clientId }) {
                 </button>
                 <div className="flex-1 flex justify-between items-center">
                   <div>
-                    <h2 className="text-2xl font-black text-white uppercase italic tracking-tighter leading-none">
-                      {isSessionFinalized ? 'Resumen' : 'Entrenar'}
+                    <h2 className="ragnar-performance-section-title">
+                      {isSessionFinalized ? 'FINALIZADA.' : 'A ENTRENAR.'}
                     </h2>
                     <p className="text-yellow-400 font-bold text-[10px] uppercase mt-1 tracking-widest">
                       {date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
                     </p>
                   </div>
-                  {isSessionFinalized && (
-                    <button 
-                      onClick={() => setShowShareModal(true)} 
-                      className="p-2 bg-yellow-400/10 text-yellow-400 border border-yellow-400/30 rounded-xl hover:bg-yellow-400/20 transition-colors" 
-                      title="Compartir Victoria"
-                    >
-                      <Share2 size={20}/>
-                    </button>
-                  )}
+
                 </div>
             </div>
 
-            {/* Registrar inicio real: no usar series x 3 como minutos transcurridos */}
-            {dailySession.length>0 && !isSessionFinalized && (
-              <div className="border border-yellow-400/20 bg-zinc-900 rounded-2xl p-4 mt-3">
-                {workoutStartedAt ? (
-                  <p className="flex gap-2 items-center text-yellow-300 text-sm font-bold">
-                    <Clock size={19}/> Tiempo de sesión: {elapsedMinutes===null?'Calculando...':elapsedMinutes+' min'}
-                  </p>
-                ) : currentDateId===todayYmd ? (
-                  <button type="button" disabled={clockBusy} onClick={()=>startWorkoutClock()}
-                    className="w-full py-3 rounded-xl bg-yellow-400 text-black font-black text-sm disabled:opacity-40 flex justify-center items-center gap-2">
-                    <Clock size={19}/>{clockBusy?'Registrando inicio...':'Iniciar cronómetro del entrenamiento'}
-                  </button>
-                ) : <p className="text-zinc-500 text-xs">Solo se registra duración real al iniciar el cronómetro el mismo día del entrenamiento.</p>}
-                <p className="text-xs text-zinc-500 mt-2">El tiempo registrado se muestra al finalizar y en la tarjeta para Instagram. Si no lo iniciás, no se inventan minutos.</p>
-                {clockError&&<p role="alert" className="text-red-300 text-xs mt-2">{clockError}</p>}
+            {!isSessionFinalized && dailySession.length > 0 && (
+              <div className="ragnar-performance-workout-summary" aria-label="Resumen breve de la rutina">
+                <span>{dailySession.length} {dailySession.length === 1 ? 'ejercicio' : 'ejercicios'}</span>
+                <span aria-hidden="true" className="ragnar-performance-summary-separator">·</span>
+                <span>{workoutCompletedSets} / {workoutPlannedSets} series hechas</span>
               </div>
             )}
-            {isSessionFinalized && recordedDuration>0 && (
-              <p className="rounded-xl border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-300 flex gap-2 items-center">
-                <Clock size={17} className="text-yellow-400"/> Duración registrada: {recordedDuration} min
-              </p>
+
+            {isSessionFinalized && dailySession.length > 0 && (
+              <SessionCompletionCard
+                feedback={sessionFeedback}
+                loading={sessionFeedbackLoading}
+                error={sessionFeedbackError}
+                onProgress={()=>setCurrentView('stats')}
+                onShare={()=>setShowShareModal(true)}
+                onDone={()=>{setShowFinishedWorkoutDetails(false);setCurrentView('home');}}
+              />
             )}
 
+            {/* Check-in voluntario, integrado sin ventanas automáticas. */}
+            {dailySession.length>0 && !isSessionFinalized && currentDateId===todayYmd && (
+              <StudentCheckIn key={clientId+':'+currentDateId}
+                clientId={clientId} dateId={currentDateId}
+                initialValue={dailyCheckIn} finalized={isSessionFinalized}/>
+            )}
+
+            {/* El cronómetro se muestra sólo cuando corresponde, sin bloquear
+                la lectura de ejercicios ni agregar paneles altos. */}
+            {dailySession.length>0 && !isSessionFinalized && currentDateId===todayYmd && (
+              <div className="ragnar-performance-clock-compact">
+                <Clock size={17} className="text-yellow-400 shrink-0"/>
+                {workoutStartedAt ? (
+                  <span className="text-xs font-bold">
+                    Tiempo registrado: {elapsedMinutes===null?'Calculando...':elapsedMinutes+' min'}
+                  </span>
+                ) : (
+                  <button type="button" disabled={clockBusy} onClick={()=>startWorkoutClock()}
+                    className="text-xs font-black text-yellow-400 disabled:opacity-40">
+                    {clockBusy?'Iniciando...':'INICIAR CRONÓMETRO'}
+                  </button>
+                )}
+                {clockError && <span role="alert" className="text-red-300 text-xs">{clockError}</span>}
+              </div>
+            )}
 
             {/* --- PANEL DE CONFIGURACIÓN DE SESIÓN --- */}
             {!isSessionFinalized && (
-              <div className="space-y-3 mb-6">
+              <details className="ragnar-performance-settings">
+                <summary className="ragnar-performance-settings-summary">
+                  <span className="flex items-center gap-2"><Timer size={19}/> DESCANSO, HIDRATACIÓN Y CARDIO</span>
+                  <ChevronRight size={18} className="ragnar-performance-details-chevron"/>
+                </summary>
+                <div className="space-y-3 p-3 sm:p-4">
                 
                 <div className="bg-zinc-900/50 border border-zinc-800 rounded-2xl p-4 flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -1489,7 +1656,8 @@ export default function StudentView({ clientId }) {
                      </div>
                    </div>
                 </div>
-              </div>
+                </div>
+              </details>
             )}
 
             {/* RESUMEN DE COMPLEMENTOS CUANDO SE FINALIZA */}
@@ -1512,10 +1680,66 @@ export default function StudentView({ clientId }) {
               </div>
             )}
 
-            {/* LISTA DE EJERCICIOS Y SOBRECARGA */}
-            <div className="space-y-4">
+            {dailySession.length > 0 && !isSessionFinalized && (
+              <section className="ragnar-performance-exercise-nav" aria-label="Cómo ver tu rutina">
+                <div className="ragnar-performance-mode-switch" role="group" aria-label="Elegir vista de rutina">
+                  <button type="button" aria-pressed={showAllWorkoutExercises}
+                    onClick={()=>setShowAllWorkoutExercises(true)}
+                    className={'ragnar-performance-mode-button ' +
+                      (showAllWorkoutExercises ? 'is-active' : '')}>
+                    RUTINA COMPLETA
+                  </button>
+                  <button type="button" aria-pressed={!showAllWorkoutExercises}
+                    onClick={()=>setShowAllWorkoutExercises(false)}
+                    className={'ragnar-performance-mode-button ' +
+                      (!showAllWorkoutExercises ? 'is-active' : '')}>
+                    PASO A PASO
+                  </button>
+                </div>
+                {!showAllWorkoutExercises && (
+                  <div className="ragnar-performance-focus-row">
+                    <button type="button" disabled={effectiveFocusedExercise <= 0}
+                      onClick={()=>setFocusedExerciseIndex(idx=>Math.max(0,idx-1))}
+                      className="ragnar-performance-nav-button disabled:opacity-30"
+                      aria-label="Ejercicio anterior"><ChevronLeft size={21}/></button>
+                    <div className="flex-1 min-w-0 text-center">
+                      <p className="ragnar-performance-focus-counter">
+                        EJERCICIO {effectiveFocusedExercise + 1} DE {dailySession.length}
+                      </p>
+                      <p className="ragnar-performance-focus-name">
+                        {dailySession[effectiveFocusedExercise]?.name}
+                      </p>
+                    </div>
+                    <button type="button" disabled={effectiveFocusedExercise >= dailySession.length-1}
+                      onClick={()=>setFocusedExerciseIndex(idx=>
+                        Math.min(dailySession.length-1,idx+1))}
+                      className="ragnar-performance-nav-button disabled:opacity-30"
+                      aria-label="Próximo ejercicio"><ChevronRight size={21}/></button>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {dailySession.length > 0 && isSessionFinalized && (
+              <button type="button" onClick={()=>setShowFinishedWorkoutDetails(value=>!value)}
+                aria-expanded={showFinishedWorkoutDetails}
+                className="ragnar-performance-finished-details-toggle">
+                <span className="flex items-center gap-2">
+                  <Dumbbell size={18}/>
+                  {showFinishedWorkoutDetails ? 'OCULTAR EJERCICIOS DEL DÍA' : 'VER EJERCICIOS DEL DÍA'}
+                </span>
+                <ChevronRight size={18} className={showFinishedWorkoutDetails?'rotate-90':''}/>
+              </button>
+            )}
+
+            {/* Lista completa sólo si el alumno la solicita en una sesión finalizada. */}
+            {(!isSessionFinalized || showFinishedWorkoutDetails) && (
+              <>
+            <div className="ragnar-performance-exercises space-y-4">
                 {dailySession.length > 0 ? (
                   dailySession.map((ex, exIdx) => {
+                    if (!showAllWorkoutExercises && !isSessionFinalized &&
+                        exIdx !== effectiveFocusedExercise) return null;
                     const safeSets = ex.plannedSets || Array.from({ length: Math.max(1, parseInt(ex.sets) || 1) }).map(() => ({
                       reps: String(ex.reps || ''), 
                       rir: String(ex.rir || '')
@@ -1532,7 +1756,7 @@ export default function StudentView({ clientId }) {
                     const hasValidHistory = historyData && historyData.actualSets && historyData.actualSets.some(s => s.completed);
 
                     return (
-                      <div key={exIdx} className="bg-zinc-900 border border-zinc-800 rounded-3xl p-5 shadow-sm">
+                      <div key={exIdx} className="ragnar-performance-exercise-card bg-zinc-900 border border-zinc-800 rounded-3xl p-4 sm:p-6 shadow-sm">
                         
                         <div className="flex justify-between items-start mb-3">
                           <div className="flex gap-3 w-full">
@@ -1541,7 +1765,7 @@ export default function StudentView({ clientId }) {
                             </div>
                             <div className="flex-1">
                               <div className="flex items-center gap-2 mb-1">
-                                <h3 className="font-bold text-lg uppercase tracking-tight leading-none text-white">{ex.name}</h3>
+                                <h3 className="ragnar-performance-exercise-title text-white">{ex.name}</h3>
                                 {ex.videoUrl && (
                                   <a
                                     href={ex.videoUrl}
@@ -1579,20 +1803,24 @@ export default function StudentView({ clientId }) {
                                 </div>
                               )}
 
-                              {/* ALERTA DE SOBRECARGA MÁGICA */}
+                              {/* La última marca existe, pero no invade el registro de series. */}
                               {hasValidHistory && (
-                                <div className="mt-2 mb-4 inline-flex items-center gap-1.5 bg-yellow-400/10 border border-yellow-400/30 px-2 py-1 rounded-md text-yellow-400 shadow-inner">
-                                  <TrendingUp size={12} className="shrink-0" />
-                                  <span className="text-[9px] font-black uppercase tracking-widest leading-none">
-                                    Última vez ({new Date(historyData.date + 'T12:00:00Z').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}): 
+                                <details className="ragnar-performance-history-details">
+                                  <summary className="ragnar-performance-history-summary">
+                                    <TrendingUp size={14}/> VER ÚLTIMA MARCA
+                                    <ChevronRight size={14} className="ragnar-performance-details-chevron"/>
+                                  </summary>
+                                  <p className="text-xs mt-2 text-zinc-300">
+                                    {new Date(historyData.date + 'T12:00:00Z').toLocaleDateString(
+                                      'es-AR', {day:'numeric',month:'short'})}
                                     {(() => {
-                                       const completedSets = historyData.actualSets.filter(s => s.completed);
-                                       const maxWeight = Math.max(0, ...completedSets.map(s => Number(s.weight) || 0));
-                                       const maxReps = Math.max(0, ...completedSets.map(s => Number(s.reps) || 0));
-                                       return maxWeight > 0 ? ` Máx ${maxWeight}kg` : ` Máx ${maxReps} Reps`;
+                                      const completed = historyData.actualSets.filter(set=>set?.completed===true);
+                                      const maxWeight = Math.max(0, ...completed.map(set=>Number(set.weight)||0));
+                                      const maxReps = Math.max(0, ...completed.map(set=>Number(set.reps)||0));
+                                      return maxWeight>0 ? ' · Máximo '+maxWeight+' kg' : ' · Máximo '+maxReps+' repeticiones';
                                     })()}
-                                  </span>
-                                </div>
+                                  </p>
+                                </details>
                               )}
 
                             </div>
@@ -1686,6 +1914,14 @@ export default function StudentView({ clientId }) {
             {dailySession.length > 0 && (
               <StudentWorkoutNote clientId={clientId} dateId={currentDateId}/>
             )}
+            {isSessionFinalized && recordedDuration>0 && (
+              <p className="text-zinc-400 text-xs mt-3 flex gap-2 items-center">
+                <Clock size={16} className="text-yellow-400"/>
+                Duración registrada: {recordedDuration} min
+              </p>
+            )}
+              </>
+            )}
 
             {dailySession.length > 0 && !isSessionFinalized && (
               <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 space-y-2 mt-4">
@@ -1702,16 +1938,11 @@ export default function StudentView({ clientId }) {
                 </select>
               </div>
             )}
-            {dailySession.length>0&&isSessionFinalized&&(
-              <div className="text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3 text-sm">
-                Entrenamiento finalizado {recordedEffort!==null && '· esfuerzo '+recordedEffort+'/10'}
-              </div>
-            )}
             {dailySession.length > 0 && !isSessionFinalized && (
               <button 
                 onClick={handleFinishWorkout}
                 disabled={isFinishing}
-                className="w-full bg-green-500 text-black font-black py-5 mt-6 rounded-[2rem] uppercase tracking-widest shadow-lg shadow-green-500/10 transition-transform active:scale-95 flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-wait"
+                className="ragnar-performance-primary w-full mt-6 flex justify-center items-center gap-3 disabled:opacity-50 disabled:cursor-wait"
               >
                 <Trophy size={20} /> {isFinishing ? 'Guardando entrenamiento...' : 'Finalizar Sesión'}
               </button>
@@ -1798,6 +2029,9 @@ export default function StudentView({ clientId }) {
                <p className="text-zinc-500 text-[10px] font-black uppercase tracking-[0.2em] relative z-10">{client?.email}</p>
              </div>
              
+             {/* Apariencia personal · no modifica los datos del coach ni del alumno */}
+             <AppearanceSelector />
+
              {/* VITRINA DE TROFEOS */}
              <div className="bg-zinc-900 rounded-[2rem] p-6 border border-zinc-800 shadow-xl">
                <h3 className="text-white font-bold uppercase mb-4 flex items-center gap-2">

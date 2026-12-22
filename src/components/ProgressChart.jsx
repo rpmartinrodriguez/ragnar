@@ -1,16 +1,18 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {collection,onSnapshot,getDocs} from 'firebase/firestore';
 import {db} from '../firebase';
-import {Activity,ArrowUpRight,CalendarCheck,Clock,Dumbbell,Info,TrendingUp,CalendarDays} from 'lucide-react';
+import {Activity,ArrowUpRight,CalendarCheck,Clock,Dumbbell,Info,TrendingUp,CalendarDays,ChevronDown,BarChart3} from 'lucide-react';
 import WeeklyRecap from './WeeklyRecap';
 import {regionOfExercise,regionLabels,groupProgress,exerciseHistorySeries,
   weeklyInsights,dateKey,isFridayFinalSession} from '../utils/trainingInsights';
 import {ymdInArgentina} from '../utils/billingCycle';
+import {sessionCompletionFeedback} from '../utils/sessionCompletionFeedback';
+import ProgressIntelligencePanel from './ProgressIntelligencePanel';
 
 const REGIONS=['all','upper','lower','core','cardio'];
 const formatWeight=x=>Number(x).toLocaleString('es-AR',{maximumFractionDigits:1});
 
-export default function ProgressChart({clientId}){
+export default function ProgressChart({clientId,coachView=false}){
   const [sessions,setSessions]=useState([]);
   const [libraryRegions,setLibraryRegions]=useState({});
   const [region,setRegion]=useState('all');
@@ -77,15 +79,19 @@ export default function ProgressChart({clientId}){
   const max=chart.length?Math.max(...chart.map(x=>x.maxWeight)):0;
   const last=chart.at(-1);
   const previous=chart.length>1?chart.at(-2):null;
+  const latestFinalDate=useMemo(()=>sessions.filter(s=>s.isFinalized===true)
+    .map(dateKey).filter(Boolean).sort().at(-1)||null,[sessions]);
+  const latestFeedback=useMemo(()=>latestFinalDate
+    ?sessionCompletionFeedback(sessions,latestFinalDate):null,[sessions,latestFinalDate]);
 
   return (
-    <section className="space-y-5 animate-in fade-in">
-      <div className="rounded-3xl bg-zinc-900 border border-zinc-800 p-4 sm:p-6">
+    <section className="ragnar-performance-progress ragnar-coach-progress-unified space-y-4 animate-in fade-in">
+      <div className="ragnar-performance-progress-hero p-5 sm:p-7">
         <div className="flex items-start gap-3">
           <div className="bg-yellow-400/10 text-yellow-400 p-3 rounded-2xl"><TrendingUp size={24}/></div>
           <div className="min-w-0">
-            <h2 className="font-black text-white text-xl uppercase">Mi evolución Ragnar</h2>
-            <p className="text-zinc-400 text-sm mt-1">Compará tu esfuerzo y tus marcas por zona de entrenamiento.</p>
+            <h2 className="font-black text-white uppercase">{coachView?'EVOLUCIÓN DEL ATLETA.':'MI PROGRESO.'}</h2>
+            <p className="text-zinc-300 text-sm mt-2">{coachView?'Una visión clara para acompañar y ajustar su planificación.':'Tu esfuerzo deja huella. Cada registro cuenta tu evolución real.'}</p>
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-5">
@@ -102,7 +108,35 @@ export default function ProgressChart({clientId}){
       {error&&<p role="alert" className="p-3 bg-red-500/10 rounded-xl text-red-300 text-sm">{error}</p>}
       {loading?<div className="text-zinc-400 text-sm p-8 text-center">Preparando tus registros de entrenamiento...</div>:(
         <>
-          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+          {region==='all' && (
+            <ProgressIntelligencePanel
+              sessions={categorizedSessions} today={today}
+              region={region} coachView={coachView}/>
+          )}
+
+          {region!=='all' && (
+            <section className="ragnar-coach-region-summary" aria-label={'Resumen de '+regionLabels[region]}>
+              <h3>{regionLabels[region]}</h3>
+              <p>
+                {progress.completed} sesiones finalizadas con ejercicios de esta zona ·
+                {' '}{progress.sets} series registradas
+                {progress.volume>0?' · '+formatWeight(progress.volume)+' kg de volumen registrado':''}.
+              </p>
+              <p>Seleccioná Evolución de fuerza para consultar las cargas por ejercicio.</p>
+            </section>
+          )}
+
+          <details className="ragnar-coach-progress-details">
+            <summary className="ragnar-coach-progress-summary">
+              <span className="flex items-center gap-3">
+                <BarChart3 size={20} className="text-yellow-400"/>
+                <span><strong>ESTADÍSTICAS Y COMPARATIVAS</strong>
+                  <small>Sesiones, volumen, tiempo y última marca</small></span>
+              </span>
+              <ChevronDown size={19} className="ragnar-coach-progress-chevron"/>
+            </summary>
+            <div className="ragnar-coach-progress-details-content space-y-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
             {[
               {icon:CalendarCheck,label:'Sesiones terminadas',value:progress.completed},
               {icon:Dumbbell,label:'Series completadas',value:progress.sets},
@@ -110,13 +144,66 @@ export default function ProgressChart({clientId}){
               {icon:Clock,label:'Minutos medidos',value:progress.minutesSessions?progress.minutes+' min':'Sin medición'}
             ].map(metric=>{
               const Icon=metric.icon;
-              return <div key={metric.label} className="bg-zinc-900 rounded-2xl border border-zinc-800 p-4 min-w-0">
+              return <div key={metric.label} className="ragnar-performance-stat rounded-2xl border p-4 min-w-0">
                 <Icon className="text-yellow-400" size={21}/>
-                <p className="text-white text-2xl font-black mt-3 break-words">{metric.value}</p>
+                <p className="text-white text-2xl sm:text-3xl font-black mt-3 break-words">{metric.value}</p>
                 <p className="text-zinc-400 text-xs mt-1">{metric.label}</p>
               </div>;
             })}
           </div>
+
+          {region==='all' && latestFeedback && (
+            <section className="ragnar-performance-progress-latest" aria-label="Comparación de tu último entrenamiento">
+              <div className="flex justify-between items-start gap-3">
+                <div>
+                  <p className="ragnar-performance-finish-eyebrow">TU ÚLTIMA SESIÓN</p>
+                  <h3 className="text-lg font-black mt-1">TU EVOLUCIÓN, CON DATOS REALES.</h3>
+                  <p className="text-xs ragnar-performance-finish-muted mt-1">
+                    {latestFeedback.date.split('-').reverse().join('/')} · {latestFeedback.completedSets} series completas
+                    {latestFeedback.previousSets!==null
+                      ? ' · anterior: '+latestFeedback.previousSets+' series' : ' · primera sesión disponible'}
+                  </p>
+                </div>
+                <TrendingUp className="text-yellow-400 shrink-0" size={24}/>
+              </div>
+              {latestFeedback.comparisons.length>0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3">
+                  {latestFeedback.comparisons.map(item=>(
+                    <div key={item.name} className="ragnar-performance-progress-compare">
+                      <p className="text-xs font-bold truncate">{item.name}</p>
+                      <p className="text-xs mt-1 ragnar-performance-finish-muted">
+                        {item.fromLabel} → {item.toLabel}
+                      </p>
+                      <strong className={item.delta>0?'text-yellow-400':'ragnar-performance-finish-muted'}>
+                        {item.delta===0?'Misma carga':item.formattedDelta}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              ):(
+                <p className="text-xs ragnar-performance-finish-muted mt-3">
+                  No hay cargas anteriores comparables para estos ejercicios.
+                </p>
+              )}
+              <p className="text-[11px] ragnar-performance-finish-muted mt-3">
+                Se calcula a partir de las sesiones guardadas. Más o menos carga no determina por sí sola tu progreso.
+              </p>
+            </section>
+          )}
+
+            </div>
+          </details>
+
+          <details className="ragnar-coach-progress-details">
+            <summary className="ragnar-coach-progress-summary">
+              <span className="flex items-center gap-3">
+                <CalendarDays size={19} className="text-yellow-400"/>
+                <span><strong>ANÁLISIS SEMANAL</strong>
+                  <small>Compará las últimas semanas y el cierre del viernes</small></span>
+              </span>
+              <ChevronDown size={19} className="ragnar-coach-progress-chevron"/>
+            </summary>
+            <div className="ragnar-coach-progress-details-content space-y-3">
 
           {week&&<div className="rounded-3xl bg-zinc-900 border border-yellow-400/20 p-5 space-y-3">
             <p className="text-white font-black uppercase text-sm">Esta semana · {regionLabels[region]}</p>
@@ -157,8 +244,21 @@ export default function ProgressChart({clientId}){
             </div>
           )}
 
-          <div className="rounded-3xl bg-zinc-900 border border-zinc-800 p-4 sm:p-6">
-            <p className="font-black uppercase text-white text-sm">Mi fuerza por ejercicio</p>
+            </div>
+          </details>
+
+          <details className="ragnar-coach-progress-details" >
+            <summary className="ragnar-coach-progress-summary">
+              <span className="flex items-center gap-3">
+                <TrendingUp size={19} className="text-yellow-400"/>
+                <span><strong>EVOLUCIÓN DE FUERZA</strong>
+                  <small>Elegí un ejercicio para explorar su historial</small></span>
+              </span>
+              <ChevronDown size={19} className="ragnar-coach-progress-chevron"/>
+            </summary>
+            <div className="ragnar-coach-progress-details-content">
+              <div className="ragnar-coach-progress-chart rounded-3xl bg-zinc-900 border border-zinc-800 p-4 sm:p-6">
+                <p className="font-black uppercase text-white text-lg tracking-tight">EVOLUCIÓN DE FUERZA.</p>
             <p className="text-zinc-500 text-xs mt-1 mb-4">Carga máxima realizada en una serie completada (kg).</p>
             <select aria-label="Elegí un ejercicio" value={selectedExercise}
               onChange={e=>setSelectedExercise(e.target.value)}
@@ -192,6 +292,9 @@ export default function ProgressChart({clientId}){
               </div>}
             </div>
           </div>
+
+            </div>
+          </details>
 
           {region==='all'&&(
             <div className="border border-zinc-800 rounded-2xl bg-zinc-900/70 p-4 text-zinc-400 text-xs flex gap-2 items-start">
