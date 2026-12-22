@@ -47,6 +47,7 @@ async function check(theme) {
   );
   coach(null);
   await tick();
+  assert((find('.rc-sidebar').clientWidth === 0) === mobile, 'Barra lateral en ancho incorrecto');
   const nav = find((mobile ? 'dialog[open]' : 'aside') + ' .rc-nav');
   assert(nav && nav.clientHeight > 0 && nav.querySelectorAll('button').length === 11, 'Menú incompleto');
   readable(nav.querySelector('[aria-current]'));
@@ -57,6 +58,7 @@ async function check(theme) {
   assert(nav.parentElement.querySelector('.rc-signout').getBoundingClientRect().bottom <= innerHeight + 1, 'Salir fuera de pantalla');
   coach(<ClientsView clients={[client]}/>);
   await tick();
+  assert(find('.rc-athlete-grid').clientWidth >= Math.min(280, innerWidth - 40), 'Grilla de atletas comprimida');
   readable(find('.rc-profile-name'));
   readable(find('.rc-access-button'));
   coach(<ClientDetailView client={client} routines={[sample]} />);

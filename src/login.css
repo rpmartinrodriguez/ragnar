@@ -6,7 +6,7 @@
 .ragnar-splash.is-leaving { opacity:0; pointer-events:none; }
 .ragnar-splash span, .ragnar-wordmark {
   font:italic 1000 clamp(2.6rem,6.8vw,5.6rem)/.95 "Arial Black",system-ui,sans-serif;
-  letter-spacing:-.085em;
+  letter-spacing:-.04em;
 }
 .ragnar-splash i, .ragnar-wordmark i { color:#facc15; }
 .ragnar-splash span { animation: ragnar-mark .4s ease-out both; }
@@ -79,7 +79,7 @@
   .ragnar-cover { min-height:0; height:clamp(225px,36dvh,330px); padding:max(20px,env(safe-area-inset-top)) 7vw 0; }
   .ragnar-cover-logo img { width:38px; height:38px; border-radius:10px; }
   .ragnar-cover-logo span { font-size:.59rem; }
-  .ragnar-wordmark { top:36%; font-size:clamp(2.2rem,10vw,3.4rem); }
+  .ragnar-wordmark { top:36%; font-size:clamp(2.2rem,10vw,3.25rem); }
   .ragnar-wordmark span { margin-top:7px; font-size:.23em; }
   .ragnar-wave { bottom:-10%; height:57%; left:-3%; width:120%; }
   .ragnar-signin {
