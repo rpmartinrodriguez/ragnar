@@ -14,6 +14,7 @@ export default function StudentSetInput({
   const focusedRef = useRef(false);
   const dirtyRef = useRef(false);
   const submittedRef = useRef(null);
+  const saveIdRef = useRef(0);
   const timerRef = useRef(null);
   const onSaveRef = useRef(onSave);
   const mountedRef = useRef(true);
@@ -32,12 +33,21 @@ export default function StudentSetInput({
         setDraft(incoming);
       }
       setError('');
-      setState('idle');
+      // El snapshot puede llegar antes o después de que termine la transacción.
+      // Sólo la promesa de guardado confirma el resultado al alumno.
+      setState(current => current === 'saving' || current === 'saved' ? current : 'idle');
     } else if (!dirtyRef.current && !focusedRef.current) {
       draftRef.current = incoming;
       setDraft(incoming);
+      setState('idle');
     }
   }, [value, field]);
+
+  useEffect(() => {
+    if (state !== 'saved') return;
+    const id = setTimeout(() => setState(current => current === 'saved' ? 'idle' : current), 2200);
+    return () => clearTimeout(id);
+  }, [state]);
 
   const clearTimer = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
@@ -54,15 +64,19 @@ export default function StudentSetInput({
       return;
     }
     if (submittedRef.current === next) return;
+    const saveId = ++saveIdRef.current;
+    const isCurrent = () => mountedRef.current && saveId === saveIdRef.current &&
+      normalizeSetField(field, draftRef.current) === next;
     submittedRef.current = next;
     if (mountedRef.current) { setState('saving'); setError(''); }
     Promise.resolve().then(() => onSaveRef.current(next))
       .then(() => {
-        if (mountedRef.current && submittedRef.current === next) setState('saved');
+        if (isCurrent()) setState('saved');
       })
       .catch(err => {
+        if (saveId !== saveIdRef.current) return;
         if (submittedRef.current === next) submittedRef.current = null;
-        if (mountedRef.current) {
+        if (isCurrent()) {
           setState('error');
           setError(err?.message || 'No se pudo guardar. Revisá la conexión.');
         }
