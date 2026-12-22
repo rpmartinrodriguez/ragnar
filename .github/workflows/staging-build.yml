@@ -31,6 +31,8 @@ jobs:
       - run: node --test tests/ragnarCheckIn.test.mjs
       - run: node --test tests/coachIntelligence.test.mjs
       - run: node --test tests/progressIntelligence.test.mjs
+      - name: Comprobar contraste y navegación de RAGNAR en Chrome
+        run: node tests/ui/run.mjs
       - run: npm run build
       - run: node --check scripts/migration/import-backup.mjs
       - run: node --check scripts/migration/create-student-auth.mjs

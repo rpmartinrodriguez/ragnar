@@ -1,0 +1,107 @@
+/* Acceso. La portada conserva el grafito de marca en los dos temas. */
+.ragnar-splash {
+  position:fixed; inset:0; z-index:9999; display:grid; place-items:center;
+  background:#101116; color:#fff; transition:opacity .42s ease;
+}
+.ragnar-splash.is-leaving { opacity:0; pointer-events:none; }
+.ragnar-splash span, .ragnar-wordmark {
+  font:italic 1000 clamp(2.6rem,6.8vw,5.6rem)/.95 "Arial Black",system-ui,sans-serif;
+  letter-spacing:-.04em;
+}
+.ragnar-splash i, .ragnar-wordmark i { color:#facc15; }
+.ragnar-splash span { animation: ragnar-mark .4s ease-out both; }
+.ragnar-login-shell {
+  display:grid; place-items:center; min-height:100vh; min-height:100dvh; width:100%;
+  background:var(--rp-canvas); color:var(--rp-text); padding:clamp(18px,4vw,60px);
+}
+.ragnar-access {
+  width:min(100%,1040px); display:grid; grid-template-columns:1.04fr 1fr;
+  border:1px solid var(--rp-line); border-radius:32px; isolation:isolate;
+  overflow:hidden; background:var(--rp-card); box-shadow:var(--rp-elevated-shadow);
+}
+.ragnar-cover {
+  isolation:isolate; position:relative; overflow:hidden; color:white;
+  min-height:clamp(500px,72vh,640px); padding:clamp(28px,3.75vw,54px);
+  background:radial-gradient(ellipse at 84% 16%,#292b31,transparent 65%),#121419;
+}
+.ragnar-cover::before {
+  content:""; position:absolute; inset:0; z-index:-2; opacity:.24;
+  background:repeating-linear-gradient(115deg,transparent 0 31px,#ffffff20 31px 32px);
+  mask-image:linear-gradient(245deg,black,transparent 70%);
+}
+.ragnar-cover-logo { display:flex; align-items:center; gap:14px; }
+.ragnar-cover-logo img { width:48px; height:48px; object-fit:contain; border-radius:13px; background:white; }
+.ragnar-cover-logo span { font-size:.67rem; letter-spacing:.2em; font-weight:800; text-transform:uppercase; color:#d0d2da; }
+.ragnar-wordmark { position:absolute; top:32%; white-space:nowrap; }
+.ragnar-wordmark span {
+  display:block; margin:12px 0 0 .35em; font:800 .205em/1.1 system-ui,sans-serif;
+  color:#facc15; letter-spacing:.56em;
+}
+.ragnar-wave { position:absolute; z-index:-1; bottom:-2%; left:-12%; width:127%; height:48%; }
+.ragnar-signin { padding:clamp(32px,5vw,76px); display:grid; align-items:center; min-width:0; }
+.ragnar-signin-body { width:100%; max-width:380px; margin:auto; min-width:0; }
+.ragnar-signin h1 { font-size:clamp(1.8rem,3vw,2.45rem); font-weight:900; letter-spacing:-.055em; line-height:1.1; }
+.ragnar-signin-body > p { font-size:.9rem; margin-top:.55rem; color:var(--rp-muted); }
+.ragnar-signin form { margin-top:clamp(24px,4vh,38px); }
+.ragnar-signin label { display:block; font-size:.8rem; font-weight:750; margin:19px 0 7px; }
+.ragnar-login-field {
+  display:flex; align-items:center; gap:12px; border:1px solid var(--rp-line);
+  background:var(--rp-field); color:var(--rp-muted); border-radius:14px; padding:0 5px 0 15px;
+  transition:box-shadow .16s,border-color .16s;
+}
+.ragnar-login-field svg { flex:none; }
+.ragnar-login-field input {
+  width:100%; min-width:0; height:52px; font:inherit; font-size:16px;
+  background:transparent; outline:none; color:var(--rp-text);
+}
+.ragnar-login-field:focus-within { box-shadow:0 0 0 3px #facc1536; border-color:var(--rp-amber-text); }
+.ragnar-login-field button { display:grid; place-items:center; flex:none; width:44px; height:44px; border-radius:10px; }
+.ragnar-recover {
+  display:block; width:fit-content; min-height:44px; margin:4px 0 12px auto;
+  font-size:.82rem; font-weight:700; color:var(--rp-text); text-underline-offset:4px;
+}
+.ragnar-recover:hover { text-decoration:underline; }
+.ragnar-auth-error,.ragnar-auth-info { font-size:.86rem; padding:12px; background:var(--rp-field); border-left:3px solid #facc15; border-radius:6px; margin-bottom:14px; }
+.ragnar-auth-error { border-color:#ec5266; }
+.ragnar-enter {
+  display:flex; align-items:center; justify-content:center; gap:12px; width:100%; min-height:53px;
+  border-radius:14px; color:#141519; background:#facc15;
+  font-weight:850; font-size:.96rem; transition:background .16s;
+}
+.ragnar-enter:hover { background:#ffda40; }
+.ragnar-enter:disabled { opacity:.7; }
+.ragnar-enter svg { transition:transform .2s; }
+.ragnar-enter:hover svg { transform:translateX(4px); }
+.ragnar-signin button:focus-visible { outline-color:var(--rp-amber-text); }
+@media (max-width:760px) {
+  .ragnar-login-shell { display:block; padding:0; }
+  .ragnar-access { display:flex; flex-direction:column; border:0; border-radius:0; min-height:100vh; min-height:100dvh; }
+  .ragnar-cover { min-height:0; height:clamp(225px,36dvh,330px); padding:max(20px,env(safe-area-inset-top)) 7vw 0; }
+  .ragnar-cover-logo img { width:38px; height:38px; border-radius:10px; }
+  .ragnar-cover-logo span { font-size:.59rem; }
+  .ragnar-wordmark { top:36%; font-size:clamp(2.2rem,10vw,3.25rem); }
+  .ragnar-wordmark span { margin-top:7px; font-size:.23em; }
+  .ragnar-wave { bottom:-10%; height:57%; left:-3%; width:120%; }
+  .ragnar-signin {
+    position:relative; flex:1; background:var(--rp-card); border-radius:28px 28px 0 0;
+    margin-top:-24px; padding:clamp(25px,4vh,40px) 7vw max(28px,env(safe-area-inset-bottom)); align-items:start;
+  }
+  .ragnar-signin-body { margin:0 auto; }
+}
+@media (max-height:670px) and (max-width:760px) {
+  .ragnar-cover { height:158px; }
+  .ragnar-cover-logo { display:none; }
+  .ragnar-wordmark { top:20%; }
+  .ragnar-signin { padding-top:22px; }
+  .ragnar-signin form { margin-top:18px; }
+  .ragnar-signin label { margin-top:12px; }
+}
+@keyframes ragnar-mark { from {opacity:0; transform:scale(.92)} to {opacity:1; transform:scale(1)} }
+@keyframes ragnar-sweep { from {transform:translate(-12%,32%) scaleY(.6);opacity:0} to {transform:none;opacity:1} }
+@keyframes ragnar-form { from {transform:translateY(20px);opacity:0} to {transform:none;opacity:1} }
+@media (prefers-reduced-motion:no-preference) {
+  .ragnar-wave { animation:ragnar-sweep .84s cubic-bezier(.18,.78,.23,1) both; }
+  .ragnar-wordmark { animation:ragnar-form .52s ease-out both; }
+  .ragnar-signin-body { animation:ragnar-form .54s .14s ease-out both; }
+  .ragnar-splash:not(.is-leaving) ~ .ragnar-login-shell :is(.ragnar-wave,.ragnar-wordmark,.ragnar-signin-body) { animation-play-state:paused; }
+}

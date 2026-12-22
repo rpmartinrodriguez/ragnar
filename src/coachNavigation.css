@@ -1,0 +1,203 @@
+/* RAGNAR · Navegación del coach y selección de atletas y plantillas. */
+.ragnar-coach-shell {
+  --rc-accent: #facc15;
+  --rc-ink: #15171c;
+  --rc-page: #101116;
+}
+html[data-ragnar-theme="light"] .ragnar-coach-shell {
+  --rc-page: #f3f5f8;
+  --rp-canvas: var(--rc-page);
+  --rc-muted: #535e6e;
+  --rc-field: #f4f6f9;
+  --rc-border: #dce1e9;
+  --rc-soft-shadow: 0 4px 14px #121b3008,0 1px 3px #121b3005;
+}
+.ragnar-coach-shell > main { background:var(--rc-page); }
+.ragnar-coach-content { scrollbar-width:thin; scrollbar-color:var(--rc-muted) transparent; }
+.ragnar-coach-content :is(input,select,textarea,option) { color-scheme:inherit; }
+.ragnar-coach-content option { background:var(--rc-panel); color:var(--rc-text); }
+.ragnar-coach-shell :where(.rc-sidebar,.rc-drawer[open]) {
+  display:flex; flex-direction:column; min-height:0; overflow:hidden;
+  color:#f7f8fa; background:#14161c; color-scheme:dark;
+  border:0; border-right:1px solid #30333e;
+}
+.rc-sidebar { height:100%; flex:0 0 clamp(222px,18vw,258px); }
+.rc-drawer {
+  inset:0 auto 0 0; margin:0; padding:0; height:100vh; height:100dvh;
+  width:min(320px,90vw); max-width:none; max-height:none;
+  padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
+}
+.rc-drawer::backdrop { background:rgb(10 13 19 / .6); backdrop-filter:blur(4px); }
+.rc-brand {
+  display:flex; align-items:center; flex:none; gap:13px;
+  padding:22px 20px; border-bottom:1px solid #30333c;
+  background:repeating-linear-gradient(117deg,transparent 0 18px,#ffffff07 18px 19px),
+             linear-gradient(110deg,#14161c,#22262e);
+}
+.rc-brand img { flex:none; border-radius:13px; object-fit:contain; background:white; }
+.rc-brand strong { display:block; font-size:1.25rem; font-weight:950; font-style:italic; letter-spacing:-.065em; line-height:1; }
+.rc-brand strong::after { content:"."; color:var(--rc-accent); }
+.rc-brand span { display:block; margin-top:5px; font-size:.59rem; font-weight:750; color:#cdcfda; letter-spacing:.2em; text-transform:uppercase; }
+.rc-brand button { display:grid; place-items:center; width:44px; height:44px; margin-left:auto; background:#ffffff10; border-radius:12px; }
+.rc-nav {
+  flex:1 1 0%; min-height:0; overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain;
+  padding:13px 10px; scrollbar-width:thin; scrollbar-color:#727989 #1c1f27;
+  scrollbar-gutter:stable; scroll-padding-block:10px; -webkit-overflow-scrolling:touch;
+}
+.rc-nav::-webkit-scrollbar { width:7px; }
+.rc-nav::-webkit-scrollbar-thumb { background:#727989; border-radius:20px; }
+.rc-nav > div { display:grid; gap:3px; }
+.rc-nav > div + div { border-top:1px solid #333640; margin-top:10px; padding-top:10px; }
+.rc-nav button,.rc-signout button {
+  display:flex; width:100%; align-items:center; gap:12px; padding:9px 12px;
+  border-radius:11px; min-height:44px; text-align:left; line-height:1.3;
+  font-size:.86rem; font-weight:625; color:#cdd2dd;
+  transition:color .14s,background-color .14s;
+}
+.rc-nav button svg,.rc-signout svg { flex:none; }
+.rc-nav button b {
+  border-radius:15px; margin-left:auto; padding:3px 7px;
+  background:#ff6475; color:#200709; font-size:.7rem; font-weight:850;
+}
+.rc-nav button:hover,.rc-signout button:hover { background:#303540; color:#fff; }
+.rc-nav button:hover svg { color:var(--rc-accent); }
+.rc-nav button[aria-current="page"] { color:var(--rc-ink); background:var(--rc-accent); font-weight:800; }
+.rc-nav button[aria-current="page"] svg { color:inherit; }
+.rc-nav button[aria-current="page"] b { color:white; background:var(--rc-ink); }
+.rc-signout { flex:none; padding:11px 14px; border-top:1px solid #30333c; }
+.rc-signout button:hover { color:#ffb1b9; background:#45252e; }
+.ragnar-coach-shell :is(.rc-sidebar,.rc-drawer) button:focus-visible { outline:2px solid white; outline-offset:1px; }
+@media (max-height:745px) {
+  .rc-sidebar .rc-brand { padding:12px 18px; }
+  .rc-sidebar .rc-brand img { width:38px; height:38px; }
+  .rc-sidebar .rc-nav { padding-block:8px; }
+  .rc-sidebar .rc-nav button { min-height:38px; padding-block:7px; }
+  .rc-sidebar .rc-nav > div + div { margin-top:6px; padding-top:6px; }
+  .rc-sidebar .rc-signout { padding-block:6px; }
+}
+@media (max-width:767px) {
+  .ragnar-coach-shell .rc-sidebar { display:none; }
+  .rc-profile { padding:15px; }
+  .ragnar-coach-shell > main > header button { min-height:44px; min-width:44px; }
+}
+@media (max-height:430px) {
+  .rc-brand, .rc-signout { padding-block:4px; }
+  .rc-brand img { width:35px; height:35px; }
+}
+
+/* El estado seleccionado define a la vez fondo y texto. */
+.ragnar-coach-detail-tabs {
+  display:flex; flex-wrap:wrap; gap:5px; width:fit-content; max-width:100%;
+  background:var(--rc-panel); padding:5px; border-radius:16px;
+  border:1px solid var(--rc-border); box-shadow:var(--rc-soft-shadow);
+}
+.ragnar-coach-detail-tabs > button {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  min-height:42px; padding:10px 15px; font-size:.815rem; font-weight:750;
+  border-radius:11px; color:var(--rc-muted); background:transparent;
+}
+.ragnar-coach-detail-tabs > button:hover { color:var(--rc-text); background:var(--rc-field); }
+.ragnar-coach-detail-tabs > button[aria-selected="true"] { color:var(--rc-ink); background:var(--rc-accent); }
+.ragnar-coach-detail-tabs svg { flex:none; }
+@media (max-width:635px), (min-width:768px) and (max-width:858px) {
+  .ragnar-coach-detail-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%; }
+  .ragnar-coach-detail-tabs > button { padding-inline:5px; font-size:.79rem; }
+}
+@media (max-width:350px) {
+  .ragnar-coach-detail-tabs svg { display:none; }
+}
+.rc-library { display:grid; gap:20px; grid-template-columns:minmax(0,1fr); }
+.rc-library-list,.rc-template-details { min-width:0; }
+.rc-library-list { max-height:46vh; max-height:46dvh; overflow-y:auto; overscroll-behavior:contain; padding:5px; scrollbar-width:thin; }
+@media (min-width:1060px) {
+  .rc-library { grid-template-columns:minmax(300px,1fr) minmax(0,1.95fr); }
+  .rc-library-list { max-height:max(420px,70dvh); }
+}
+.rc-template {
+  display:flex; align-items:center; padding:7px; gap:2px;
+  background:var(--rc-panel); color:var(--rc-text); border-radius:15px;
+  border:1px solid var(--rc-border); box-shadow:var(--rc-soft-shadow);
+}
+.rc-template:hover { border-color:var(--rc-muted); }
+.rc-template[data-selected="true"] {
+  border-color:var(--rp-amber-text);
+  box-shadow:inset 4px 0 var(--rc-accent),var(--rc-soft-shadow);
+}
+.rc-template > button { display:flex; align-items:center; justify-content:center; min-height:42px; border-radius:10px; }
+.rc-template-open { text-align:left; flex:1; min-width:0; gap:10px; padding:6px; }
+.rc-template-open > span:last-child { min-width:0; flex:1; }
+.rc-template-open strong,.rc-template-open small { display:block; overflow-wrap:anywhere; }
+.rc-template-open strong { font-size:.9rem; font-weight:750; line-height:1.35; }
+.rc-template-open small { margin-top:4px; font-size:.76rem; color:var(--rc-muted); }
+.rc-template-icon {
+  display:grid; place-items:center; width:34px; height:34px; flex:none;
+  border-radius:10px; background:var(--rc-field); color:var(--rc-muted);
+}
+.rc-template-open[aria-pressed="true"] .rc-template-icon { color:var(--rc-ink); background:var(--rc-accent); }
+.rc-template > button:not(.rc-template-open) { width:38px; flex:none; color:var(--rc-muted); }
+.rc-template > button:not(.rc-template-open):hover { background:var(--rc-field); color:var(--rc-text); }
+.rc-template > button:last-child:hover { background:#ffe6eb; color:#a0152c; }
+.rc-template-choice {
+  display:grid; gap:3px; background:var(--rc-field); color:var(--rc-text);
+  border-left:3px solid var(--rc-accent); border-radius:6px;
+  padding:10px 12px; font-size:.83rem; overflow-wrap:anywhere;
+}
+.rc-template-choice span { color:var(--rc-muted); font-size:.76rem; }
+.rc-template-details :is(h3,h4) { overflow-wrap:anywhere; }
+.rc-template-details .group .flex { min-width:0; }
+.rc-template-details .group .tracking-widest { flex-wrap:wrap; }
+@media (max-width:500px) {
+  .rc-template-details .group { padding:12px; }
+  .rc-template-details .group > div:first-child > div { gap:8px; }
+}
+
+/* Atletas. Los datos personales conservan prioridad sobre las acciones. */
+.rc-athletes { max-width:1380px; }
+.rc-athlete-grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fill,minmax(min(294px,100%),1fr)); }
+.rc-profile {
+  position:relative; display:flex; flex-direction:column; min-width:0;
+  color:var(--rc-text); background:var(--rc-panel); border-radius:20px;
+  padding:18px; border:1px solid var(--rc-border); box-shadow:var(--rc-soft-shadow);
+  cursor:pointer; transition:box-shadow .18s,border-color .18s;
+}
+.rc-profile:is(:hover,:focus-within) { border-color:var(--rp-amber-text); box-shadow:inset 0 3px var(--rc-accent),var(--rc-soft-shadow); }
+.rc-profile-line,.rc-profile-actions,.rc-profile-name { display:flex; align-items:center; gap:7px; justify-content:space-between; }
+.rc-profile-line { align-items:flex-start; margin-bottom:13px; }
+.rc-initials {
+  flex:none; display:grid; place-items:center; height:43px; width:43px;
+  border-radius:15px 15px 15px 4px; color:var(--rc-accent);
+  font-size:1rem; font-weight:900; font-style:italic; letter-spacing:-.05em;
+  background:linear-gradient(130deg,#323640,#131519);
+}
+.rc-profile[data-archived="true"] .rc-initials { background:#4a5261; color:white; }
+.rc-profile-name { width:100%; text-align:left; font-size:1.16rem; letter-spacing:-.025em; font-weight:820; }
+.rc-profile-name svg { color:var(--rc-muted); flex:none; }
+.rc-profile-name,.rc-profile-email,.rc-profile-plan { overflow-wrap:anywhere; }
+.rc-profile-email { color:var(--rc-muted); font-size:.79rem; margin:3px 0 16px; }
+.rc-profile-plan {
+  display:grid; gap:4px; margin-top:auto; padding:12px 14px;
+  background:var(--rc-field); color:var(--rc-muted); border-radius:13px;
+}
+.rc-profile-plan > div { display:flex; align-items:center; gap:7px; font-size:.77rem; }
+.rc-profile-plan strong { color:var(--rc-text); font-size:.9rem; }
+.rc-profile-actions { margin-top:12px; cursor:default; gap:4px; flex-wrap:wrap; }
+.rc-profile-actions button { min-height:40px; min-width:37px; display:grid; place-items:center; }
+.rc-access-button { flex:1 1 115px; padding:7px; border:1px solid var(--rc-border); border-radius:10px; font-size:.78rem; font-weight:750; }
+.rc-access-button:hover { background:var(--rc-accent); color:var(--rc-ink); }
+html[data-ragnar-theme="light"] .rc-profile-actions button:not(.rc-access-button):hover { background:#e9edf3; color:#20242a !important; }
+html[data-ragnar-theme="light"] .rc-profile-line .text-emerald-300 { color:#056341 !important; }
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-followup > header :is(h2,button),
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-dashboard-cta strong { color:#fff !important; }
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-followup > header p,
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-dashboard-cta span span { color:#d8dce3 !important; }
+html[data-ragnar-theme="light"] .ragnar-coach-shell :is(.ragnar-coach-followup > header,.ragnar-coach-dashboard-cta,.ragnar-coach-overview-hero) svg { color:var(--rc-accent) !important; }
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-overview-link { color:var(--rc-text) !important; }
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-overview-link svg { color:var(--rp-amber-text); }
+html[data-ragnar-theme="light"] .ragnar-coach-shell :is(.ragnar-coach-kpi,.ragnar-coach-dashboard-metric,.ragnar-coach-dashboard-quick) { background:var(--rc-panel) !important; }
+@media (prefers-reduced-motion:no-preference) {
+  .rc-drawer[open] { animation:rc-drawer-in .22s ease-out; }
+  .ragnar-coach-content > :is(.rc-athletes,.ragnar-coach-detail,.ragnar-coach-dashboard,.ragnar-coach-followup),
+  .rc-template-details > div { animation:rc-fade .2s ease-out; }
+}
+@keyframes rc-drawer-in { from {transform:translateX(-100%)} to {transform:translateX(0)} }
+@keyframes rc-fade { from {opacity:.4} to {opacity:1} }

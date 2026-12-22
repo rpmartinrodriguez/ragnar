@@ -1,4 +1,4 @@
-/* RAGNAR · Coach Experience / Design system v1 · solo staging
+/* RAGNAR · Coach Experience
    Estilos visuales aislados. Las lecturas/escrituras Firebase no cambian. */
 .ragnar-coach-shell {
   --rc-panel: #202126;
@@ -15,7 +15,8 @@ html[data-ragnar-theme="light"] .ragnar-coach-shell {
   --rc-panel-raised: #f6f7f9;
   --rc-field: #f3f4f6;
   --rc-border: #dfe2e7;
-  --rc-text: #292b30;
+  --rc-focus: #805b00;
+  --rc-text: #1a1e24;
   --rc-muted: #606874;
   --rc-soft-shadow: 0 11px 31px rgba(23,27,35,.07), 0 2px 5px rgba(23,27,35,.025);
 }
@@ -30,18 +31,6 @@ html[data-ragnar-theme="light"] .ragnar-coach-shell {
   line-height: 1.02;
   letter-spacing: -.06em;
   text-wrap: balance;
-}
-/* Menú de coach: indicador de sección sin recurrir a efectos continuos. */
-.ragnar-coach-shell aside nav > button,
-.ragnar-coach-shell .ragnar-coach-detail-tabs > button {
-  border-radius: 14px;
-  transition: background .18s ease,color .18s ease,box-shadow .18s ease;
-}
-.ragnar-coach-shell aside nav > button[class*="bg-yellow-400"] {
-  box-shadow: 0 6px 17px rgba(250,204,21,.16);
-}
-html[data-ragnar-theme="light"] .ragnar-coach-shell aside nav > button[class*="bg-yellow-400"] {
-  color: #15171a !important;
 }
 .ragnar-coach-followup > header {
   border-radius: 24px;
@@ -238,28 +227,6 @@ html[data-ragnar-theme="light"] .ragnar-coach-shell aside nav > button[class*="b
 }
 .ragnar-coach-overview-link:hover {border-color:#facc15 !important;}
 .ragnar-coach-overview-link svg {color:#facc15;}
-/* La ficha del alumno mantiene tabs visibles en una sola línea desplazable. */
-.ragnar-coach-detail-tabs {
-  display:flex;gap:7px;
-  border-bottom:0 !important;
-  padding-bottom:2px;
-  scrollbar-width:none;
-}
-.ragnar-coach-detail-tabs > button {
-  min-height:43px;
-  border:1px solid var(--rc-border) !important;
-  border-radius:999px !important;
-  background:var(--rc-panel) !important;
-  color:var(--rc-muted) !important;
-  padding:12px 16px !important;
-  font-size:.68rem;
-  line-height:1;
-  transition:background-color .17s ease,border-color .17s ease;
-}
-.ragnar-coach-detail-tabs > button[aria-selected="true"] {
-  color:#161718 !important;background:#facc15 !important;border-color:#facc15 !important;
-  box-shadow:0 6px 17px rgba(250,204,21,.12);
-}
 .ragnar-coach-planning > aside > section,
 .ragnar-coach-planning > div > div {
   box-shadow:var(--rc-soft-shadow);
@@ -319,10 +286,10 @@ html[data-ragnar-theme="light"] .ragnar-coach-shell aside nav > button[class*="b
 .ragnar-coach-progress-unified .ragnar-intelligence-panel {
   box-shadow:var(--rc-soft-shadow);
 }
-html[data-ragnar-theme="light"] .ragnar-coach-followup > header {
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-followup > header {
   background:linear-gradient(125deg,#2b2d32,#1c1d21) !important;
 }
-html[data-ragnar-theme="light"] .ragnar-coach-overview-hero {
+html[data-ragnar-theme="light"] .ragnar-coach-shell .ragnar-coach-overview-hero {
   background:linear-gradient(125deg,#2b2d32,#1d1e22) !important;
 }
 html[data-ragnar-theme="light"] .ragnar-coach-overview-hero :is(.text-white,.text-zinc-200,.text-zinc-300) {

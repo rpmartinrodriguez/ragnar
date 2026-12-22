@@ -1,10 +1,36 @@
 import React, { useState } from 'react';
-import { Lock, Mail, ArrowRight } from 'lucide-react';
+import { Lock, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+
+// Las bandas y líneas comparten la misma trayectoria para conservar la forma
+// en la portada horizontal y en el encabezado compacto del celular.
+function TrainingWave() {
+  return (
+    <svg className="ragnar-wave" viewBox="0 0 900 400" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ragnar-light" x1="0" y1="0" x2="1" y2=".3">
+          <stop stopColor="#ad7b02"/><stop offset=".35" stopColor="#ffdf47"/>
+          <stop offset=".78" stopColor="#facc15"/><stop offset="1" stopColor="#fff2a4"/>
+        </linearGradient>
+      </defs>
+      <path fill="#292c33" d="M0 54 C280 410 480 -42 900 28 L900 400 H0Z"/>
+      <path fill="#42454a" d="M0 96 C290 410 500 -10 900 54 L900 400 H0Z"/>
+      <path fill="#826007" d="M0 124 C310 408 530 8 900 82 L900 400 H0Z"/>
+      <path fill="url(#ragnar-light)" d="M0 138 C300 412 540 25 900 97 L900 400 H0Z"/>
+      <path fill="#121419" d="M0 186 C292 421 645 69 900 141 L900 400 H0Z"/>
+      <g stroke="#ffdc52" fill="none" strokeWidth="1.15">
+        {Array.from({ length: 13 }, (_, i) =>
+          <path key={i} opacity={0.56 - i * 0.036}
+            d={`M0 ${196 + 5*i} C292 ${433 - 4*i} 645 ${80 + i*18} 900 ${152 + i*11}`}/>)}
+      </g>
+    </svg>
+  );
+}
 
 export default function LoginView({ onLoginSuccess }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -62,95 +88,51 @@ export default function LoginView({ onLoginSuccess }) {
   };
 
   return (
-    <div className="ragnar-login-shell min-h-[100dvh] w-full max-w-full min-w-0 bg-black flex flex-col items-center justify-center px-3 py-6 sm:p-4 font-sans text-zinc-100 overflow-x-hidden">
-      
-      {/* Decoración de fondo */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-lg h-96 bg-yellow-400/10 rounded-full blur-[100px] pointer-events-none"></div>
-
-      <div className="w-full max-w-md min-w-0 z-10">
-        <div className="text-center mb-8">
-          
-          {/* AQUÍ CARGAMOS EL LOGO PRINCIPAL */}
-          <div className="inline-flex items-center justify-center mb-4">
-            <img 
-              src="/logo.png" 
-              alt="Ragnar Training Logo" 
-              className="w-24 h-24 object-contain drop-shadow-[0_0_20px_rgba(250,204,21,0.4)]"
-              onError={(e) => {
-                e.target.style.display = 'none';
-              }}
-            />
+    <main className="ragnar-login-shell">
+      <div className="ragnar-access">
+        <div className="ragnar-cover">
+          <div className="ragnar-cover-logo">
+            <img src="/logo.png" alt="Ragnar Training" width="56" height="56"/>
+            <span>Elite coaching</span>
           </div>
-
-          <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tighter italic break-words">
-            <span className="text-yellow-400">RAGNAR</span>
-            <span className="text-white">-TRAINING</span>
-          </h1>
-          <p className="text-zinc-500 mt-2">Acceso de entrenadores y alumnos</p>
+          <div className="ragnar-wordmark" aria-hidden="true">RAGNAR<i>.</i><span>TRAINING</span></div>
+          <TrainingWave/>
         </div>
-
-        <div className="bg-zinc-900/80 backdrop-blur-md border border-zinc-800 rounded-2xl p-5 sm:p-8 shadow-2xl w-full min-w-0">
-          <form onSubmit={handleLogin} className="space-y-5">
-            
-            <div>
-              <label className="block text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2">Email</label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
-                <input 
-                  type="email" 
-                  required
-                  className="w-full bg-black border border-zinc-800 rounded-lg py-3 pl-10 pr-4 text-white focus:border-yellow-400 focus:outline-none transition-colors"
-                  placeholder="entrenador@gym.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+        <section className="ragnar-signin" aria-labelledby="login-title">
+          <div className="ragnar-signin-body">
+            <h1 id="login-title">Iniciar sesión</h1>
+            <p>Acceso para entrenadores y alumnos</p>
+            <form onSubmit={handleLogin}>
+              <label htmlFor="login-email">Correo electrónico</label>
+              <div className="ragnar-login-field">
+                <Mail size={19} aria-hidden="true"/>
+                <input id="login-email" type="email" autoComplete="username" required
+                  placeholder="tu@correo.com" value={email}
+                  onChange={event => setEmail(event.target.value)} />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2">Contraseña</label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
-                <input 
-                  type="password" 
-                  required
-                  className="w-full bg-black border border-zinc-800 rounded-lg py-3 pl-10 pr-4 text-white focus:border-yellow-400 focus:outline-none transition-colors"
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+              <label htmlFor="login-password">Contraseña</label>
+              <div className="ragnar-login-field">
+                <Lock size={19} aria-hidden="true"/>
+                <input id="login-password" type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password" required placeholder="••••••••"
+                  value={password} onChange={event => setPassword(event.target.value)} />
+                <button type="button" onClick={() => setShowPassword(value => !value)}
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
+                  {showPassword ? <EyeOff size={19}/> : <Eye size={19}/>}
+                </button>
               </div>
-            </div>
-
-            {error && (
-              <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-400 text-sm text-center">
-                {error}
-              </div>
-            )}
-
-            <button 
-              type="submit" 
-              disabled={loading}
-              className="w-full bg-yellow-400 hover:bg-yellow-300 text-black font-bold py-3 rounded-lg transition-all transform active:scale-95 flex items-center justify-center gap-2"
-            >
-              {loading ? 'Entrando...' : (
-                <>Ingresar al Panel <ArrowRight size={18}/></>
-              )}
-            </button>
-
-          </form>
-          <div className="mt-4 text-center space-y-2">
-            <button type="button" disabled={resetting} onClick={resetPassword} className="text-yellow-400 text-xs font-bold hover:underline disabled:opacity-60">
-              {resetting ? 'Enviando...' : '¿Olvidaste tu contraseña?'}
-            </button>
-            {resetStatus && <p role="status" className="text-xs text-zinc-300">{resetStatus}</p>}
+              <button type="button" disabled={resetting} onClick={resetPassword} className="ragnar-recover">
+                {resetting ? 'Enviando…' : '¿Olvidaste tu contraseña?'}
+              </button>
+              {resetStatus && <p className="ragnar-auth-info" role="status">{resetStatus}</p>}
+              {error && <p className="ragnar-auth-error" role="alert">{error}</p>}
+              <button className="ragnar-enter" type="submit" disabled={loading}>
+                {loading ? 'Ingresando…' : <>Ingresar al panel <ArrowRight size={19}/></>}
+              </button>
+            </form>
           </div>
-        </div>
-        
-        <p className="text-center text-zinc-600 text-xs mt-8">
-          © 2026 RAGNAR-TRAINING. Todos los derechos reservados.
-        </p>
+        </section>
       </div>
-    </div>
+    </main>
   );
 }

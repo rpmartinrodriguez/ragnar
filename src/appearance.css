@@ -23,7 +23,7 @@ html[data-ragnar-theme="light"] {
   --rp-text: #222429;
   --rp-muted: #59616b;
   --rp-line: #dfe2e5;
-  --rp-amber-text: #facc15;
+  --rp-amber-text: #765400;
   --rp-elevated-shadow: 0 14px 32px rgba(23,28,39,.08), 0 2px 7px rgba(23,28,39,.035);
 }
 
@@ -154,10 +154,10 @@ html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell,.r
 html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell,.ragnar-login-shell)
 :is(input,textarea,select) {
   color: var(--rp-text);
-  caret-color: #facc15;
+  caret-color: var(--rp-amber-text);
 }
 html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell,.ragnar-login-shell)
-:is(input,textarea,select)::placeholder { color: #77818b !important; }
+:is(input,textarea,select)::placeholder { color: #626a75 !important; }
 html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell,.ragnar-login-shell)
 :is(input,textarea,select):not([type="checkbox"]):not([type="radio"]) {
   background-color: var(--rp-field);
@@ -172,7 +172,7 @@ html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell,.r
 }
 html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell,.ragnar-login-shell)
 :is(button,[role="button"])[class~="bg-yellow-400"] :is(svg,span) {
-  color: inherit;
+  color: inherit !important;
 }
 html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell)
 :is(button,[role="button"])[class~="bg-green-500"],
@@ -188,7 +188,7 @@ html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell)
 :is([class~="text-blue-400"],[class~="text-blue-300"]) { color: #165b99 !important; }
 
 /* Vista de la app coach: menú, paneles e inputs con separación editorial. */
-html[data-ragnar-theme="light"] .ragnar-coach-shell aside {
+html[data-ragnar-theme="light"] .ragnar-coach-shell aside:not(.rc-sidebar) {
   background: #fbfbfa !important;
   border-color: var(--rp-line);
 }
@@ -335,7 +335,7 @@ html[data-ragnar-theme="light"] .react-calendar__century-view {
 }
 html[data-ragnar-theme="light"] .react-calendar button { color: #30333a !important; }
 html[data-ragnar-theme="light"] .react-calendar__navigation button {
-  color: #facc15 !important;
+  color: #302e26 !important;
 }
 html[data-ragnar-theme="light"] .react-calendar__month-view__weekdays__weekday abbr {
   color: #57606c !important;
@@ -346,12 +346,14 @@ html[data-ragnar-theme="light"] .react-calendar .react-calendar__month-view__day
 html[data-ragnar-theme="light"] .react-calendar .react-calendar__month-view__days__day--neighboringMonth {
   color: #9ba2aa !important;
 }
-html[data-ragnar-theme="light"] .react-calendar__tile--now:not(.react-calendar__tile--active) {
+html[data-ragnar-theme="light"] .react-calendar .react-calendar__tile--now:not(.react-calendar__tile--active) {
   background: #fffae8 !important;
-  color: #facc15 !important;
+  color: #674600 !important;
 }
 html[data-ragnar-theme="light"] .react-calendar__tile:enabled:hover,
-html[data-ragnar-theme="light"] .react-calendar__navigation button:enabled:hover {
+html[data-ragnar-theme="light"] .react-calendar__tile:enabled:focus-visible,
+html[data-ragnar-theme="light"] .react-calendar__navigation button:enabled:hover,
+html[data-ragnar-theme="light"] .react-calendar__navigation button:enabled:focus-visible {
   background: #f5f2e5 !important;
   color: #342810 !important;
 }
@@ -466,13 +468,12 @@ html[data-ragnar-theme="light"] .ragnar-performance
   color: #facc15 !important;
   border-bottom-color: #facc15 !important;
 }
-html[data-ragnar-theme="light"] .ragnar-performance
+html[data-ragnar-theme="light"] .ragnar-performance :is(.ragnar-performance-hero,.ragnar-performance-progress-hero,.ragnar-performance-community-hero)
 :is([class~="text-yellow-300"],[class~="text-yellow-400"],[class~="text-yellow-500"]) {
   color: #facc15 !important;
 }
-html[data-ragnar-theme="light"] :is(.ragnar-student-shell,.ragnar-coach-shell,.ragnar-login-shell)
-:is([class~="text-yellow-300"],[class~="text-yellow-400"],[class~="text-yellow-500"]) {
-  color: #facc15 !important;
+html[data-ragnar-theme="light"] .ragnar-coach-shell :is([class~="text-amber-200"],[class~="text-amber-300"],[class~="text-amber-400"]) {
+  color: #754a00 !important;
 }
 html[data-ragnar-theme="light"] .ragnar-performance .ragnar-student-bottom-nav button[class~="text-yellow-400"] {
   color: #facc15 !important;
@@ -1294,6 +1295,7 @@ html[data-ragnar-theme="light"] :is(.ragnar-intelligence-checkin,.ragnar-intelli
   border-color: #dfe1e5;
   box-shadow: var(--rp-elevated-shadow);
 }
+html[data-ragnar-theme="light"] :is(.ragnar-intelligence-eyebrow,.ragnar-intelligence-checkin-chevron) { color: var(--rp-amber-text); }
 html[data-ragnar-theme="light"] .ragnar-intelligence-checkin-trigger small { color: #616671; }
 html[data-ragnar-theme="light"] .ragnar-intelligence-choice {
   color: #272a30;

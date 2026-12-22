@@ -112,6 +112,7 @@ export default function CoachPlanningBlocks({clientId,routines=[],baseDate=new D
           <option value="">Seleccionar plantilla...</option>
           {routines.map(r=><option key={r.id} value={r.id}>{r.name} · {(r.exercises||[]).length} ejercicios</option>)}
         </select>
+        {picked && <span className="rc-template-choice" aria-live="polite"><strong>{picked.name}</strong></span>}
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-zinc-300 text-xs font-bold">

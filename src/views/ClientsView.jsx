@@ -159,16 +159,16 @@ export default function ClientsView({
   };
 
   return (
-    <div className="max-w-6xl mx-auto animate-in fade-in pb-10">
+    <div className="rc-athletes mx-auto pb-10">
       
       {/* Header con Buscador y Botón */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-2xl font-black text-white uppercase">Mis Atletas</h2>
+          <h2 className="ragnar-coach-page-title text-3xl mb-2 uppercase">Mis atletas</h2>
           <p className="text-zinc-400 text-sm">Perfiles, suscripciones y estado de acceso de tus alumnos.</p>
         </div>
-        <div className="flex w-full md:w-auto gap-2">
-          <div className="relative flex-1 md:w-72">
+        <div className="flex w-full xl:w-auto gap-2">
+          <div className="relative flex-1 min-w-0 xl:w-72">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" size={18} />
             <input 
               type="search" aria-label="Buscar atleta por nombre, correo o plan"
@@ -205,21 +205,15 @@ export default function ClientsView({
         <span className="ml-auto text-xs text-zinc-500" role="status">{filteredClients.length} mostrados</span>
       </div>
       {/* Grilla de atletas */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="rc-athlete-grid">
         {filteredClients.length > 0 ? (
           filteredClients.map(client => (
-            <div 
-              key={client.id} 
-              onClick={() => { if(typeof navigateTo === 'function') navigateTo('client-detail', client) }}
-              className="bg-zinc-900 p-5 rounded-2xl border border-zinc-800 hover:border-yellow-400/50 focus-within:border-yellow-400/60 transition-all cursor-pointer group relative overflow-hidden flex flex-col justify-between"
-            >
-              <div className="absolute top-0 left-0 w-1 h-full bg-yellow-400 transform -translate-x-1 group-hover:translate-x-0 transition-transform duration-200"></div>
-
-              <div className="flex justify-between items-start mb-4">
-                <div className="w-12 h-12 bg-zinc-800 text-yellow-400 rounded-full flex items-center justify-center font-bold text-lg border border-zinc-700 shrink-0">
-                  {client.name ? String(client.name).charAt(0).toUpperCase() : '?'}
-                </div>
-                
+            <div key={client.id} className="rc-profile" data-archived={client.active === false}
+              onClick={() => navigateTo('client-detail', client)}>
+              <div className="rc-profile-line">
+                <span className="rc-initials" aria-hidden="true">
+                  {String(client.name || '?').trim().split(/\s+/).slice(0,2).map(part => part[0]).join('').toUpperCase()}
+                </span>
                 <div className="flex flex-col items-end gap-1">
                   <span className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider ${client.accountAccessStatus==='activated' ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30'}`}>
                     {client.accountAccessStatus==='activated' ? 'Acceso activado' : 'Acceso pendiente'}
@@ -238,31 +232,20 @@ export default function ClientsView({
                 </div>
               </div>
 
-              <h3 className="font-bold text-lg text-white group-hover:text-yellow-400 transition-colors mb-1 break-words">{client.name}</h3>
-              <p className="text-xs text-zinc-500 mb-3 break-all">{client.email || 'Sin correo de acceso'}</p>
-              
-              <div className="space-y-1 mb-4">
-                <div className="flex items-center gap-2 text-xs text-zinc-400">
-                  <span className="border border-zinc-700 rounded-md px-2 py-1 text-[10px] uppercase font-bold">
-                    {client.trainingMode==='presencial'?'Presencial':'Plan de entrenamiento'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-xs text-zinc-400">
-                  <Dumbbell size={12} className="text-yellow-400"/> 
-                  {typeof client.plan === 'object' && client.plan !== null ? client.plan.name : (client.plan || 'Plan Base')}
-                </div>
-                <div className="flex items-center gap-2 text-xs text-zinc-400">
-                  <Calendar size={12} className="text-yellow-400"/> 
-                  Inicio: {client.startDate ? new Date(client.startDate).toLocaleDateString('es-ES', {timeZone: 'UTC'}) : 'No definido'}
-                </div>
+              <h3><button type="button" className="rc-profile-name">
+                {client.name || 'Atleta sin nombre'} <ChevronRight size={17} aria-hidden="true"/>
+              </button></h3>
+              <p className="rc-profile-email">{client.email || 'Sin correo de acceso'}</p>
+              <div className="rc-profile-plan">
+                <div><Dumbbell size={15}/><span>{client.trainingMode === 'presencial' ? 'Presencial' : 'Plan de entrenamiento'}</span></div>
+                <strong>{typeof client.plan === 'object' && client.plan !== null ? client.plan.name : (client.plan || 'Plan base')}</strong>
+                <div><Calendar size={14}/> Inicio {client.startDate ? new Date(client.startDate).toLocaleDateString('es-AR', {timeZone: 'UTC'}) : 'sin definir'}</div>
               </div>
-              
-              <div className="flex items-center gap-2 pt-4 border-t border-zinc-800" onClick={e => e.stopPropagation()}>
+              <div className="rc-profile-actions" onClick={e => e.stopPropagation()}>
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); navigateTo('access'); }}
-                  className="flex-1 py-2 text-xs font-black uppercase tracking-widest rounded-lg border border-yellow-400/20 bg-yellow-400/10 text-yellow-400 hover:bg-yellow-400/20"
-                  title="Administrar acceso; la invitación antigua está deshabilitada durante la migración"
+                  className="rc-access-button" title="Administrar accesos"
                 >
                   Gestionar acceso
                 </button>
@@ -287,9 +270,7 @@ export default function ClientsView({
                   {client.active===false?<ArchiveRestore size={17}/>:<Archive size={17}/>}
                 </button>
                 
-                <div className="ml-auto text-zinc-600 group-hover:text-yellow-400 transition-colors">
-                  <ChevronRight size={18}/>
-                </div>
+
               </div>
             </div>
           ))
